@@ -24,7 +24,6 @@ type app struct {
 	dragging bool
 	pasting  bool
 	pasted   strings.Builder
-	copied   string // what the system clipboard was last given
 
 	showKeys bool
 	keysTop  int // first hint shown
@@ -51,12 +50,18 @@ func Run(ed *editor.Editor) error {
 		return err
 	}
 	defer scr.Fini() // also after a panic, so the terminal stays usable
-	return run(scr, ed)
+	return run(scr, ed, systemClipboard())
 }
 
-func run(scr tcell.Screen, ed *editor.Editor) error {
+func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
 	a := &app{ed: ed, scr: scr, calls: make(chan func()), closed: make(chan struct{})}
 	ed.Do, ed.StartMacro = a.do, a.startMacro
+	ed.SystemPaste = clip.read
+	ed.SystemCopy = func(text string) {
+		if !clip.write(text) {
+			scr.SetClipboard([]byte(text)) // many terminals can do it for us
+		}
+	}
 	ed.Register("command_bar", func(*editor.Editor) error { a.askCommand(); return nil })
 	ed.Register("open", func(*editor.Editor) error { a.askOpen(); return nil })
 	ed.Register("find", func(*editor.Editor) error { a.askFind(); return nil })
@@ -72,7 +77,6 @@ func run(scr tcell.Screen, ed *editor.Editor) error {
 
 	scr.EnableMouse(tcell.MouseButtonEvents | tcell.MouseDragEvents)
 	scr.EnablePaste()
-	a.copied = ed.Clipboard
 	a.resize()
 	for !ed.WantQuit {
 		a.draw()
@@ -123,10 +127,6 @@ func (a *app) handle(ev tcell.Event) {
 			return
 		}
 		a.key(key, text)
-	}
-	if a.ed.Clipboard != a.copied {
-		a.copied = a.ed.Clipboard
-		a.scr.SetClipboard([]byte(a.copied))
 	}
 }
 

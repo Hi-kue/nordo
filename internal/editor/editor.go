@@ -51,6 +51,10 @@ type Editor struct {
 	// Do runs fn on the goroutine that owns the editor and waits for it. A
 	// frontend that runs macros in the background sets it.
 	Do func(fn func() error) error
+	// SystemCopy and SystemPaste, if set, reach the computer's clipboard.
+	// SystemPaste returns false if it can't.
+	SystemCopy  func(text string)
+	SystemPaste func() (text string, ok bool)
 	// StartMacro, if set, runs a macro without waiting for it to finish.
 	StartMacro func(name string) error
 
@@ -157,6 +161,24 @@ func (e *Editor) TypeText(text string) {
 	e.typing = text != "\n"
 	e.goalCol = -1
 	e.checkChange()
+}
+
+func (e *Editor) copy(text string) {
+	e.Clipboard = text
+	if e.SystemCopy != nil {
+		e.SystemCopy(text)
+	}
+}
+
+// PasteText is what paste would insert: the computer's clipboard, or what was
+// last copied here if that can't be read.
+func (e *Editor) PasteText() string {
+	if e.SystemPaste != nil {
+		if text, ok := e.SystemPaste(); ok {
+			return text
+		}
+	}
+	return e.Clipboard
 }
 
 // Paste is TypeText as an undo step of its own.

@@ -29,7 +29,7 @@ var builtins = map[string]Command{
 	"redo":              redo,
 	"copy":              copyText,
 	"cut":               cut,
-	"paste":             func(e *Editor) error { e.Paste(e.Clipboard); return nil },
+	"paste":             paste,
 	"select_all":        func(e *Editor) error { e.selectRange(buffer.Pos{}, e.Buf.End()); return nil },
 	"duplicate_line":    duplicateLine,
 	"cut_line":          cutLine,
@@ -120,9 +120,9 @@ func (e *Editor) travel(step func() (buffer.Pos, bool), none string) error {
 
 func copyText(e *Editor) error {
 	if from, to, ok := e.Selection(); ok {
-		e.Clipboard = e.Buf.Text(from, to)
+		e.copy(e.Buf.Text(from, to))
 	} else {
-		e.Clipboard = e.Buf.Line(e.Cursor.Line) + "\n"
+		e.copy(e.Buf.Line(e.Cursor.Line) + "\n")
 	}
 	return nil
 }
@@ -136,10 +136,19 @@ func cut(e *Editor) error {
 	return nil
 }
 
+func paste(e *Editor) error {
+	text := e.PasteText()
+	if text == "" {
+		return errors.New("there is no text to paste")
+	}
+	e.Paste(text)
+	return nil
+}
+
 func cutLine(e *Editor) error {
 	n := e.Cursor.Line
 	e.selected = false
-	e.Clipboard = e.Buf.Line(n) + "\n"
+	e.copy(e.Buf.Line(n) + "\n")
 	from, to := buffer.Pos{Line: n}, buffer.Pos{Line: n + 1}
 	if n == e.Buf.LineCount()-1 { // the last line has no newline of its own
 		to = e.Buf.End()

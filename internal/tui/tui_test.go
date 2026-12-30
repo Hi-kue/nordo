@@ -33,6 +33,11 @@ const (
 
 func start(t *testing.T, text string, setup ...func(*editor.Editor)) *session {
 	t.Helper()
+	return startWith(t, clipboard{}, text, setup...)
+}
+
+func startWith(t *testing.T, clip clipboard, text string, setup ...func(*editor.Editor)) *session {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "f.txt")
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
@@ -57,7 +62,7 @@ func start(t *testing.T, text string, setup ...func(*editor.Editor)) *session {
 	s := &session{t, term, ed, path, make(chan error, 1)}
 	go func() {
 		defer scr.Fini()
-		s.done <- run(scr, ed)
+		s.done <- run(scr, ed, clip)
 	}()
 	return s
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
@@ -132,6 +133,28 @@ func TestSelection(t *testing.T) {
 	eq(t, e.Clipboard, "hello worldhe")
 	run(t, e, "paste", "select_all", "backspace")
 	eq(t, e.Buf.String(), "")
+}
+
+func TestSystemClipboard(t *testing.T) {
+	e := newEd("ab\ncd")
+	var system []string
+	e.SystemCopy = func(s string) { system = append(system, s) }
+	e.SystemPaste = func() (string, bool) { return "from\r\nanother app", true }
+	run(t, e, "copy", "copy", "cut_line") // the same text twice is still copied twice
+	eq(t, strings.Join(system, "|"), "ab\n|ab\n|ab\n")
+	run(t, e, "paste")
+	eq(t, e.Buf.String(), "from\nanother appcd")
+
+	e.SystemPaste = func() (string, bool) { return "", false } // no clipboard to read
+	run(t, e, "select_all", "paste")
+	eq(t, e.Buf.String(), "ab\n")
+
+	e.SystemPaste = func() (string, bool) { return "", true } // it holds a picture, say
+	run(t, e, "select_all")
+	if e.Run("paste") == nil {
+		t.Fatal("want an error")
+	}
+	eq(t, e.Buf.String(), "ab\n")
 }
 
 func TestArrowLeavesSelectionAtItsEdge(t *testing.T) {

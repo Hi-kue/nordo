@@ -45,7 +45,7 @@ func (a *app) promptKey(key, text string) {
 	case key == "enter":
 		answer(p.text)
 	case key == "ctrl-v":
-		a.promptText(a.ed.Clipboard)
+		a.promptText(strings.ReplaceAll(a.ed.PasteText(), "\r\n", "\n"))
 	case key == "ctrl-u":
 		p.text = ""
 	case key == "backspace":

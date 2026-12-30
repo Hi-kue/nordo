@@ -124,6 +124,9 @@ These follow micro's defaults, and you can change any of them in `keys`. To see 
 you edit, press Ctrl-Space: a box opens at the bottom right. The up and down arrows or the mouse wheel
 scroll it, and any other key closes it.
 
+Copy, cut and paste use your computer's clipboard, so they work with other apps. With nothing selected,
+Ctrl-C and Ctrl-X take the whole line. On Linux this needs `wl-clipboard`, `xclip` or `xsel`.
+
 Ctrl-Backspace deletes a word too. Some terminals send the same signal for it as for Backspace, so use
 Ctrl-W there.
 
