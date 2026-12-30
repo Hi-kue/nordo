@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
@@ -158,12 +159,8 @@ func (r *Replacer) Skip() bool {
 // Replace replaces the current match and moves to the next. It returns false
 // after the last one, or if something else changed the text.
 func (r *Replacer) Replace() bool {
-	defer r.e.checkChange()
-	return r.replace()
-}
-
-func (r *Replacer) replace() bool {
 	e := r.e
+	defer e.checkChange()
 	from, to, ok := e.Selection()
 	if !ok || r.rev != e.Buf.Rev() {
 		return false
@@ -184,9 +181,50 @@ func (r *Replacer) replace() bool {
 
 // All replaces the current match and all that are left, as one undo step.
 func (r *Replacer) All() {
-	r.e.Buf.Group(func() {
-		for r.replace() {
+	e := r.e
+	from, _, ok := e.Selection()
+	if !ok || r.rev != e.Buf.Rev() {
+		return
+	}
+	e.Buf.Group(func() {
+		if !r.wrapped {
+			r.replaceBetween(from, e.Buf.End())
+			from = buffer.Pos{}
 		}
+		r.replaceBetween(from, r.limit)
 	})
-	r.e.checkChange()
+	r.rev = e.Buf.Rev()
+	e.MoveTo(e.Cursor, false)
+	e.checkChange()
+}
+
+// replaceBetween replaces the matches that start at from or later, but before
+// limit. Each line is one edit, as a long one can have thousands of matches.
+func (r *Replacer) replaceBetween(from, limit buffer.Pos) {
+	buf := r.e.Buf
+	for n := from.Line; n <= limit.Line; n++ {
+		line, start := buf.Line(n), buffer.Pos{Line: n}
+		if n == from.Line {
+			start = from
+		}
+		first := buffer.ByteCol(line, start.Col)
+		stop := len(line)
+		if n == limit.Line {
+			stop = buffer.ByteCol(line, limit.Col)
+		}
+		var text strings.Builder
+		done := first
+		for _, m := range r.e.search.re.FindAllStringIndex(line[first:], -1) {
+			if first+m[0] >= stop {
+				break
+			}
+			text.WriteString(line[done:first+m[0]] + r.with)
+			done = first + m[1]
+			r.Count++
+		}
+		if done > first {
+			buf.Delete(start, buffer.Pos{Line: n, Col: utf8.RuneCountInString(line[:done])})
+			r.e.Cursor = buf.Insert(start, text.String())
+		}
+	}
 }

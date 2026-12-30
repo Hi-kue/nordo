@@ -3,6 +3,7 @@ package editor_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
 	. "github.com/Hi-kue/nordo/internal/editor"
@@ -107,4 +108,47 @@ func TestReplaceAllIsFastEnough(t *testing.T) {
 	r := startReplace(t, e, "quick", "slow")
 	r.All()
 	eq(t, r.Count, 100_000)
+}
+
+func TestReplaceAllOnOneLongLine(t *testing.T) {
+	e := newEd(strings.Repeat("foo bar x;", 20_000))
+	r := startReplace(t, e, "foo", "quux")
+	start := time.Now()
+	r.All()
+	if took := time.Since(start); took > 5*time.Second {
+		t.Fatalf("took %v", took)
+	}
+	eq(t, r.Count, 20_000)
+	eq(t, e.Buf.String(), strings.Repeat("quux bar x;", 20_000))
+}
+
+func TestReplaceAllLeavesSkippedMatches(t *testing.T) {
+	for _, c := range []struct {
+		at    buffer.Pos
+		steps string // y replaces and n skips, before all the rest
+		want  string
+		count int
+		end   buffer.Pos
+	}{
+		{pos(0, 0), "n", "a bb bb\nbb bb", 4, pos(1, 5)},
+		{pos(0, 2), "n", "bb a bb\nbb bb", 4, pos(0, 2)},
+		{pos(0, 2), "nnnn", "bb a a\na a", 1, pos(0, 2)}, // around to the start already
+		{pos(1, 2), "yn", "a bb bb\nbb bb", 4, pos(1, 2)},
+		{pos(1, 2), "yyn", "bb a bb\nbb bb", 4, pos(1, 2)},
+	} {
+		e := newEd("a a a\na a")
+		e.Cursor = c.at
+		r := startReplace(t, e, "a", "bb")
+		for _, s := range c.steps {
+			if s == 'y' {
+				eq(t, r.Replace(), true)
+			} else {
+				eq(t, r.Skip(), true)
+			}
+		}
+		r.All()
+		eq(t, e.Buf.String(), c.want)
+		eq(t, r.Count, c.count)
+		eq(t, e.Cursor, c.end)
+	}
 }
