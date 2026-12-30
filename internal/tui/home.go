@@ -81,13 +81,6 @@ func (a *app) watchClock() {
 // homeInfo is what stands below the logo, the most useful line first.
 func (a *app) homeInfo() []string {
 	build, _ := debug.ReadBuildInfo()
-	o := a.ed.Options
-	languages := 0
-	for _, groups := range o.Highlight {
-		if len(groups) > 0 {
-			languages++
-		}
-	}
 	version, commit := BuildLabel(build)
 	date := " | Date: " + time.Now().Format("2006-01-02 15:04")
 	first := "Nordo: " + version + " | Build: " + commit + date
