@@ -30,7 +30,7 @@ func TestDefaultKeymap(t *testing.T) {
 		"ctrl-s": "save", "ctrl-q": "quit", "ctrl-o": "open", "ctrl-z": "undo", "ctrl-y": "redo",
 		"ctrl-c": "copy", "ctrl-x": "cut", "ctrl-v": "paste", "ctrl-f": "find", "ctrl-n": "find_next",
 		"ctrl-a": "select_all", "ctrl-d": "duplicate_line", "ctrl-k": "cut_line", "ctrl-e": "command_bar", "ctrl-space": "show_keys",
-		"ctrl-l": "goto_line", "shift-tab": "unindent", "alt-left": "word_left", "ctrl-right": "word_right",
+		"ctrl-backspace": "delete_word_left", "ctrl-w": "delete_word_left", "ctrl-l": "goto_line", "shift-tab": "unindent", "alt-left": "word_left", "ctrl-right": "word_right",
 		"shift-left": "select_left", "shift-right": "select_right", "shift-up": "select_up", "shift-down": "select_down",
 	} {
 		b, ok := m.Lookup(key)
@@ -99,6 +99,14 @@ func TestHints(t *testing.T) {
 			t.Fatal("save has a key, so it should not be listed by name")
 		}
 	}
+}
+
+func TestHintFor(t *testing.T) {
+	e := newEd("")
+	e.Keys.Bind("alt-f", Binding{Fn: func() error { return nil }})
+	eq(t, e.HintFor("ctrl-s").String(), "CTRL+S: Saves the file.")
+	eq(t, e.HintFor("alt-f").String(), "ALT+F: Runs a function from your config.")
+	eq(t, e.HintFor("ctrl-alt-j").String(), "CTRL+ALT+J: Not set.")
 }
 
 func TestEveryCommandIsDescribed(t *testing.T) {

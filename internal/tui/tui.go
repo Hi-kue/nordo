@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gdamore/tcell/v3"
 
@@ -28,6 +29,9 @@ type app struct {
 	showKeys bool
 	keysTop  int // first hint shown
 
+	pressed []press          // what the key viewer shows
+	fade    <-chan time.Time // fires when the viewer should go away
+
 	// Macros run on their own goroutine. Anything of theirs that touches the
 	// editor comes back to the event loop through calls.
 	calls   chan func()
@@ -39,7 +43,7 @@ type app struct {
 
 // Run opens the terminal editor and returns when the user quits.
 func Run(ed *editor.Editor) error {
-	scr, err := tcell.NewScreen()
+	scr, err := newScreen()
 	if err != nil {
 		return err
 	}
@@ -81,6 +85,8 @@ func run(scr tcell.Screen, ed *editor.Editor) error {
 				return ev
 			}
 			a.handle(ev)
+		case <-a.fade:
+			a.pressed, a.fade = nil, nil
 		case fn := <-a.calls:
 			fn()
 			a.view.follow(ed)
@@ -125,6 +131,9 @@ func (a *app) handle(ev tcell.Event) {
 }
 
 func (a *app) key(key, text string) {
+	if a.prompt == nil {
+		a.viewKey(key)
+	}
 	if a.showKeys && a.keysKey(key) {
 		return
 	}

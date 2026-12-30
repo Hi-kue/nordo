@@ -186,12 +186,12 @@ func (a *app) draw() {
 		}
 	}
 
-	if y := ed.Cursor.Line - v.top; a.prompt == nil && y >= 0 && y < v.h-1 {
-		x := displayCol(ed.Buf.Line(ed.Cursor.Line), ed.Cursor.Col, ed.Options.TabSize) - v.left
-		if x >= 0 && gutter+x < v.w {
-			a.scr.ShowCursor(gutter+x, y)
-		}
+	y := ed.Cursor.Line - v.top
+	x := gutter + displayCol(ed.Buf.Line(ed.Cursor.Line), ed.Cursor.Col, ed.Options.TabSize) - v.left
+	if a.prompt == nil && y >= 0 && y < v.h-1 && x >= gutter && x < v.w {
+		a.scr.ShowCursor(x, y)
 	}
+	a.drawViewer(th, x, y)
 	if a.showKeys {
 		a.drawKeys(th)
 	}

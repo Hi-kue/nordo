@@ -71,7 +71,7 @@ func press(t *testing.T, ed *editor.Editor, key string) error {
 
 func TestLoadFullConfig(t *testing.T) {
 	ed := attach(t, files(t, `return {
-		options = { tabsize = 2, theme = "light", line_numbers = false, log_keep = "7d", autoindent = false, tabstospaces = true },
+		options = { tabsize = 2, theme = "light", line_numbers = false, log_keep = "7d", autoindent = false, tabstospaces = true, key_viewer = false },
 		keys = {
 			["Ctrl-D"] = function() nordo.insert("from lua") end,
 			["alt-m"] = "twice",
@@ -101,6 +101,7 @@ func TestBadConfigs(t *testing.T) {
 		`return { options = { tabsize = 2.5 } }`:                   "tabsize",
 		`return { options = { theme = "pink" } }`:                  "theme",
 		`return { options = { line_numbers = 1 } }`:                "line_numbers",
+		`return { options = { key_viewer = 1 } }`:                  "key_viewer",
 		`return { options = { autoindent = "yes" } }`:              "autoindent",
 		`return { options = { log_keep = "bogus" } }`:              "log_keep",
 		`return { options = { tabsiz = 4 } }`:                      "tabsiz",

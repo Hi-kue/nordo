@@ -25,9 +25,18 @@ func keyBox(hints []editor.Hint, top, w, h int) []string {
 	if width(title) > inner {
 		title = " Keys ↑↓ "
 	}
-	box := []string{"╭" + title + strings.Repeat("─", inner+2-width(title)) + "╮"}
+	var lines []string
 	for _, hint := range hints[top : top+rows] {
-		box = append(box, "│ "+fit(hint.String(), inner)+" │")
+		lines = append(lines, hint.String())
+	}
+	return frame(title, lines, inner)
+}
+
+// frame draws a border around lines, each cut or padded to inner columns.
+func frame(title string, lines []string, inner int) []string {
+	box := []string{"╭" + title + strings.Repeat("─", inner+2-width(title)) + "╮"}
+	for _, line := range lines {
+		box = append(box, "│ "+fit(line, inner)+" │")
 	}
 	return append(box, "╰"+strings.Repeat("─", inner+2)+"╯")
 }

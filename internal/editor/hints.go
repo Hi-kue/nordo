@@ -72,13 +72,6 @@ func (e *Editor) Hints() []Hint {
 	add := func(rank int, label, does string) {
 		entries = append(entries, entry{Hint{label, does}, rank})
 	}
-	describe := func(name string) string {
-		if e.isMacro(name) {
-			return "Runs your " + name + " macro."
-		}
-		return cmp.Or(descriptions[name], "Runs "+name+".")
-	}
-
 	bound := map[string]bool{}
 	for key, b := range e.Keys.bindings {
 		rank := 4
@@ -90,21 +83,18 @@ func (e *Editor) Hints() []Hint {
 		case strings.HasPrefix(key, "shift-"):
 			rank = 3
 		}
-		if b.Fn != nil {
-			add(rank, keyLabel(key), "Runs a function from your config.")
-			continue
-		}
 		bound[b.Command] = true
-		add(rank, keyLabel(key), describe(b.Command))
+		h := e.HintFor(key)
+		add(rank, h.Label, h.Does)
 	}
 	for name := range e.macros {
 		if !bound[name] {
-			add(2, name, describe(name))
+			add(2, name, e.describe(name))
 		}
 	}
 	for name := range e.commands {
 		if !bound[name] {
-			add(2, name, describe(name))
+			add(2, name, e.describe(name))
 		}
 	}
 	slices.SortFunc(entries, func(a, b entry) int {
@@ -115,6 +105,25 @@ func (e *Editor) Hints() []Hint {
 		hints[i] = entry.Hint
 	}
 	return hints
+}
+
+func (e *Editor) describe(name string) string {
+	if e.isMacro(name) {
+		return "Runs your " + name + " macro."
+	}
+	return cmp.Or(descriptions[name], "Runs "+name+".")
+}
+
+// HintFor describes one key.
+func (e *Editor) HintFor(key string) Hint {
+	b, ok := e.Keys.Lookup(key)
+	switch {
+	case !ok:
+		return Hint{keyLabel(key), "Not set."}
+	case b.Fn != nil:
+		return Hint{keyLabel(key), "Runs a function from your config."}
+	}
+	return Hint{keyLabel(key), e.describe(b.Command)}
 }
 
 // keyLabel writes "ctrl-q" as "CTRL+Q".

@@ -47,7 +47,7 @@ func start(t *testing.T, text string, setup ...func(*editor.Editor)) *session {
 		fn(ed)
 	}
 	term := vt.NewMockTerm(vt.MockOptSize{X: 100, Y: 10})
-	scr, err := tcell.NewTerminfoScreenFromTty(term)
+	scr, err := tcell.NewTerminfoScreenFromTty(&keyTty{Tty: term})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -366,6 +366,88 @@ func TestGoToLineAndIndentKeys(t *testing.T) {
 	s.file("one\n\ttwo\n\tx\nthree!")
 	s.keys(ctrlQ)
 	s.exits()
+}
+
+func TestKeyViewer(t *testing.T) {
+	old := viewerTime
+	viewerTime = 400 * time.Millisecond
+	defer func() { viewerTime = old }()
+
+	s := start(t, "a\nb\nc\nd\ne\nf\ng")
+	s.keys("x", "\x1b[B") // typing and plain arrows aren't shortcuts
+	s.see(1, "2 b")
+	eq(t, strings.Contains(s.screen(), "╮"), false)
+
+	s.keys(ctrlS)
+	s.see(1, "CTRL+S: Saves the file.")
+	eq(t, strings.HasSuffix(strings.TrimRight(s.row(0), " "), "╮"), true) // top right
+	s.keys(ctrlZ, ctrlZ, "\x1bz")
+	s.see(2, "CTRL+Z ×2: Undoes the last change.")
+	s.see(3, "ALT+Z: Not set.")
+	s.keys(ctrlC) // only the last three stay
+	s.see(3, "CTRL+C: ")
+	s.see(1, "CTRL+Z ×2")
+	s.wait("it goes away", func() bool { return !strings.Contains(s.screen(), "╮") })
+
+	s.keys(ctrlF, "\x15") // Ctrl-U clears the prompt, so it isn't a shortcut here
+	s.see(9, "Find:")
+	s.see(1, "CTRL+F: Finds text.")
+	eq(t, strings.Contains(s.screen(), "CTRL+U"), false)
+	s.keys(esc, ctrlQ, "n")
+	s.exits()
+}
+
+func TestKeyViewerCanBeTurnedOff(t *testing.T) {
+	s := start(t, "a", func(ed *editor.Editor) { ed.Options.KeyViewer = false })
+	s.keys(ctrlS)
+	s.see(9, "saved")
+	eq(t, strings.Contains(s.screen(), "╮"), false)
+	s.keys(ctrlQ)
+	s.exits()
+}
+
+func TestKeyViewerNeverCoversTheCursor(t *testing.T) {
+	s := start(t, strings.Repeat("x", 90))
+	s.keys("\x1b[F", ctrlS)
+	s.see(9, "saved")
+	eq(t, strings.Contains(s.screen(), "╮"), false)
+	s.keys(ctrlQ)
+	s.exits()
+}
+
+func TestCtrlBackspaceDeletesAWord(t *testing.T) {
+	// The old code, the two newer ones, and Ctrl-W.
+	for _, key := range []string{"\x08", "\x1b[127;5u", "\x1b[27;5;127~", "\x17"} {
+		s := start(t, "")
+		s.keys("one.two three", key, key, ctrlS)
+		s.file("one.")
+		s.keys("ab", "\x7f", ctrlS) // plain Backspace still takes one character
+		s.file("one.a")
+		s.keys(ctrlQ)
+		s.exits()
+	}
+}
+
+type fakeTty struct {
+	tcell.Tty
+	reads []string
+}
+
+func (f *fakeTty) Read(p []byte) (int, error) {
+	n := copy(p, f.reads[0])
+	f.reads = f.reads[1:]
+	return n, nil
+}
+
+func TestKeyTtyKeepsWhatDoesNotFit(t *testing.T) {
+	tty := &keyTty{Tty: &fakeTty{reads: []string{"a\x08\x08b", "c"}}}
+	got, p := "", make([]byte, 5)
+	for !strings.HasSuffix(got, "c") {
+		n, err := tty.Read(p)
+		eq(t, err, nil)
+		got += string(p[:n])
+	}
+	eq(t, got, "a\x1b[127;5u\x1b[127;5ubc")
 }
 
 func TestTinyAndResizedScreens(t *testing.T) {

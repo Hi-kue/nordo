@@ -27,6 +27,7 @@ type Options struct {
 	TabsToSpaces bool // for files with no indent of their own yet
 	AutoIndent   bool
 	LineNumbers  bool
+	KeyViewer    bool // show Ctrl and Alt shortcuts as they are pressed
 	Theme        string
 	LogKeep      string
 }
@@ -68,7 +69,7 @@ type Editor struct {
 // New returns an editor for buf with the default keys and options.
 func New(buf *buffer.Buffer) *Editor {
 	e := &Editor{
-		Options:  Options{TabSize: 4, AutoIndent: true, LineNumbers: true, Theme: "dark", LogKeep: "1d"},
+		Options:  Options{TabSize: 4, AutoIndent: true, LineNumbers: true, KeyViewer: true, Theme: "dark", LogKeep: "1d"},
 		Keys:     DefaultKeymap(),
 		PageSize: 20,
 		LogDir:   DefaultLogDir(),

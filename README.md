@@ -118,11 +118,17 @@ saves the file, then runs two shell commands.
 | Ctrl-C / Ctrl-X / Ctrl-V | Copy / cut / paste | Ctrl-K | Cut Line         |
 | Ctrl-Space               | Show all keys      | Ctrl-E | Open Command Bar |
 | Tab / Shift-Tab          | Indent / unindent  | Ctrl-L | Go to Line       |
-| Alt-Left / Alt-Right     | Move by word       |        |                  |
+| Alt-Left / Alt-Right     | Move by word       | Ctrl-W | Delete Word      |
 
 These follow micro's defaults, and you can change any of them in `keys`. To see every key and command while
 you edit, press Ctrl-Space: a box opens at the bottom right. The up and down arrows or the mouse wheel
 scroll it, and any other key closes it.
+
+Ctrl-Backspace deletes a word too. Some terminals send the same signal for it as for Backspace, so use
+Ctrl-W there.
+
+Ctrl and Alt shortcuts also show at the top right for a moment as you press them, with what they do. Set
+`key_viewer = false` in `options` to turn that off.
 
 Tab follows the file you're in: spaces if it's already indented with spaces, tabs if it uses tabs. For
 files with no indent yet, set `tabstospaces = true` in `options` to get spaces. New lines keep the indent

@@ -121,6 +121,17 @@ func TestWordMoves(t *testing.T) {
 	eq(t, e.Buf.Line(0), "  (")
 }
 
+func TestDeleteWordStopsAtSymbols(t *testing.T) {
+	e := newEd("a\nuser.first_name aaaaaaaaaaaaaaaa")
+	run(t, e, "file_end")
+	for _, want := range []string{"a\nuser.first_name ", "a\nuser.", "a\nuser", "a\n", "a", ""} {
+		run(t, e, "delete_word_left")
+		eq(t, e.Buf.String(), want)
+	}
+	run(t, e, "delete_word_left", "undo")
+	eq(t, e.Buf.String(), "a")
+}
+
 func TestGoTo(t *testing.T) {
 	e := newEd("one\ntwo\nthree")
 	for in, want := range map[string]buffer.Pos{

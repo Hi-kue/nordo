@@ -120,7 +120,9 @@ func DefaultKeymap() *Keymap {
 		"ctrl-shift-right": "select_word_right",
 		"alt-shift-left":   "select_word_left",
 		"alt-shift-right":  "select_word_right",
+		"ctrl-backspace":   "delete_word_left",
 		"alt-backspace":    "delete_word_left",
+		"ctrl-w":           "delete_word_left", // for terminals that can't send ctrl-backspace
 		"alt-delete":       "delete_word_right",
 		"alt-d":            "delete_word_right",
 
