@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	lua "github.com/yuin/gopher-lua"
@@ -75,7 +76,7 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 				return fmt.Errorf(`options.theme must be "dark" or "light"`)
 			}
 			return set(func(o *editor.Options) { o.Theme = v.String() })
-		case "line_numbers", "autoindent", "tabstospaces", "key_viewer", "project_config":
+		case "line_numbers", "autoindent", "tabstospaces", "key_viewer", "project_config", "softwrap", "recovery", "remember_place":
 			on, ok := v.(lua.LBool)
 			if !ok {
 				return fmt.Errorf("options.%s must be true or false", name)
@@ -84,9 +85,22 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 				field := map[string]*bool{
 					"line_numbers": &o.LineNumbers, "autoindent": &o.AutoIndent,
 					"tabstospaces": &o.TabsToSpaces, "key_viewer": &o.KeyViewer,
-					"project_config": &o.ProjectConfig,
+					"project_config": &o.ProjectConfig, "softwrap": &o.SoftWrap,
+					"recovery": &o.Recovery, "remember_place": &o.RememberPlace,
 				}[name]
 				*field = bool(on)
+			})
+		case "colors", "colours":
+			colors, err := parseColors(v)
+			if err != nil {
+				return err
+			}
+			return set(func(o *editor.Options) {
+				o.Colors = maps.Clone(o.Colors) // others may still use the old one
+				if o.Colors == nil {
+					o.Colors = map[string]int32{}
+				}
+				maps.Copy(o.Colors, colors)
 			})
 		case "highlight":
 			on, err := parseHighlight(v)
@@ -107,6 +121,27 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 			return set(func(o *editor.Options) { o.LogKeep = v.String() })
 		}
 		return fmt.Errorf("unknown option %q", name)
+	})
+}
+
+// parseColors reads { background = "#1b1d23", strings = "#a5d680" }.
+func parseColors(v lua.LValue) (map[string]int32, error) {
+	t, err := asTable("options.colors", v)
+	if err != nil {
+		return nil, err
+	}
+	colors := map[string]int32{}
+	return colors, each(t, func(name string, v lua.LValue) error {
+		if !slices.Contains(editor.ColorNames, name) {
+			return fmt.Errorf("%q is not a colour in options.colors; use %s", name, strings.Join(editor.ColorNames, ", "))
+		}
+		hex, ok := strings.CutPrefix(v.String(), "#")
+		rgb, err := strconv.ParseUint(hex, 16, 24)
+		if !ok || err != nil || len(hex) != 6 {
+			return fmt.Errorf(`options.colors.%s is %q; write it like "#a5d680"`, name, v)
+		}
+		colors[name] = int32(rgb)
+		return nil
 	})
 }
 

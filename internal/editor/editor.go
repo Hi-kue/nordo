@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 
 	"github.com/clipperhouse/displaywidth"
@@ -32,9 +33,17 @@ type Options struct {
 	Theme        string
 	Highlight    map[string][]string // groups to colour for each language, both named as in package syntax
 	LogKeep      string
+	SoftWrap     bool             // show long lines on several rows
+	Colors       map[string]int32 // RGB, for names in ColorNames, instead of the theme's
+
+	Recovery      bool // back up unsaved changes, and offer them after a crash
+	RememberPlace bool // open files where the cursor was left
 
 	ProjectConfig bool // let a project's own config win over the global one
 }
+
+// ColorNames are the colours a config can change.
+var ColorNames = append([]string{"background", "text", "current_line", "selection", "match", "line_numbers", "status_bar", "accent"}, syntax.Groups...)
 
 // Command does one thing to the editor. An error is shown to the user.
 type Command func(*Editor) error
@@ -50,6 +59,7 @@ type Editor struct {
 	Clipboard string
 	PageSize  int // lines that page_up and page_down move
 	WantQuit  bool
+	StateDir  string // where backups and cursor places are kept
 	LogDir    string // where macros with trace = "logs" write
 
 	// Do runs fn on the goroutine that owns the editor and waits for it. A
@@ -61,6 +71,10 @@ type Editor struct {
 	SystemPaste func() (text string, ok bool)
 	// StartMacro, if set, runs a macro without waiting for it to finish.
 	StartMacro func(name string) error
+	// MoveRows, if set, moves p by rows as the screen shows them, aiming for
+	// goal, or for its own column if goal is -1. It returns false to leave it
+	// to the editor, which counts lines.
+	MoveRows func(p buffer.Pos, goal, rows int) (to buffer.Pos, newGoal int, ok bool)
 	// OnOpen, if set, runs after OpenPath has opened a file.
 	OnOpen func()
 
@@ -81,10 +95,11 @@ type Editor struct {
 // New returns an editor for buf with the default keys and options.
 func New(buf *buffer.Buffer) *Editor {
 	e := &Editor{
-		Options:  Options{TabSize: 4, AutoIndent: true, LineNumbers: true, KeyViewer: true, Theme: "dark", LogKeep: "1d"},
+		Options:  Options{TabSize: 4, AutoIndent: true, LineNumbers: true, KeyViewer: true, Recovery: true, RememberPlace: true, Theme: "dark", LogKeep: "1d"},
 		Keys:     DefaultKeymap(),
 		PageSize: 20,
-		LogDir:   DefaultLogDir(),
+		StateDir: DefaultStateDir(),
+		LogDir:   filepath.Join(DefaultStateDir(), "logs"),
 		Do:       func(fn func() error) error { return fn() },
 		commands: map[string]Command{},
 		macros:   map[string]Macro{},
@@ -197,6 +212,16 @@ func (e *Editor) Paste(text string) {
 	e.typing = false
 	e.TypeText(text)
 	e.typing = false
+}
+
+// Recover replaces the whole text with a backup of it, as one undo step.
+func (e *Editor) Recover(text string, cursor buffer.Pos) {
+	e.Buf.Group(func() {
+		e.Buf.Delete(buffer.Pos{}, e.Buf.End())
+		e.Buf.Insert(buffer.Pos{}, text)
+	})
+	e.MoveTo(cursor, false)
+	e.checkChange()
 }
 
 // Selection returns the selected range in order.

@@ -6,13 +6,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"os/signal"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/gdamore/tcell/v3"
 
+	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
+	"github.com/Hi-kue/nordo/internal/state"
 )
 
 type app struct {
@@ -27,6 +32,8 @@ type app struct {
 
 	showKeys bool
 	keysTop  int // first hint shown
+
+	backup backup
 
 	output    *output // nil if there is none
 	lastShell string
@@ -58,7 +65,9 @@ func Run(ed *editor.Editor) error {
 
 func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
 	a := &app{ed: ed, scr: scr, calls: make(chan func()), closed: make(chan struct{})}
+	a.backup.Backup = state.NewBackup(ed.StateDir)
 	ed.Do, ed.StartMacro = a.do, a.startMacro
+	ed.MoveRows = func(p buffer.Pos, goal, rows int) (buffer.Pos, int, bool) { return a.view.moveRows(ed, p, goal, rows) }
 	ed.SystemPaste = clip.read
 	ed.SystemCopy = func(text string) {
 		if !clip.write(text) {
@@ -71,7 +80,13 @@ func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
 	ed.Register("replace", func(*editor.Editor) error { a.askReplace(); return nil })
 	ed.Register("goto_line", func(*editor.Editor) error { a.askGoTo(); return nil })
 	ed.Register("show_keys", func(*editor.Editor) error { a.showKeys = true; return nil })
+	// The system sends these when the terminal closes or the computer shuts
+	// down.
+	stopped := make(chan os.Signal, 1)
+	signal.Notify(stopped, syscall.SIGHUP, syscall.SIGTERM)
+	defer signal.Stop(stopped)
 	defer func() {
+		a.leave()
 		close(a.closed)
 		if a.stop != nil {
 			a.stop()
@@ -82,7 +97,9 @@ func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
 	scr.EnableMouse(tcell.MouseButtonEvents | tcell.MouseDragEvents)
 	scr.EnablePaste()
 	a.resize()
+	a.opened()
 	for !ed.WantQuit {
+		a.watchChanges()
 		a.draw()
 		select {
 		case ev, ok := <-scr.EventQ():
@@ -93,6 +110,10 @@ func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
 				return ev
 			}
 			a.handle(ev)
+		case sig := <-stopped:
+			return fmt.Errorf("stopped by the system (%s)", sig)
+		case <-a.backup.due:
+			a.backUp()
 		case <-a.fade:
 			a.pressed, a.fade = nil, nil
 		case fn := <-a.calls:

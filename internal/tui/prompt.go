@@ -172,11 +172,11 @@ func (a *app) open(path string) {
 		return
 	}
 	path = config.Expand(path, "")
-	err := a.ed.OpenPath(path, false)
+	err := a.openPath(path, false)
 	if errors.Is(err, editor.ErrUnsaved) {
 		a.confirm("Discard unsaved changes?", func(yes bool) {
 			if yes {
-				a.report(a.ed.OpenPath(path, true))
+				a.report(a.openPath(path, true))
 			}
 		})
 		return

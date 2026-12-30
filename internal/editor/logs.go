@@ -13,13 +13,14 @@ import (
 
 const day = 24 * time.Hour
 
-// DefaultLogDir is where macro logs go: ~/.local/state/nordo/logs.
-func DefaultLogDir() string {
+// DefaultStateDir is where Nordo keeps what it writes for itself:
+// ~/.local/state/nordo.
+func DefaultStateDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		home = os.TempDir()
 	}
-	return filepath.Join(home, ".local", "state", "nordo", "logs")
+	return filepath.Join(home, ".local", "state", "nordo")
 }
 
 // createLog makes a new log file named after the macro and the time.

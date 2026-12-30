@@ -96,6 +96,7 @@ func DefaultKeymap() *Keymap {
 
 		"ctrl-/": "toggle_comment",
 		"alt-/":  "toggle_comment",
+		"alt-z":  "toggle_wrap",
 
 		"ctrl-space": "show_keys",
 

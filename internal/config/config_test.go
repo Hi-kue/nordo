@@ -74,6 +74,7 @@ func press(t *testing.T, ed *editor.Editor, key string) error {
 func TestLoadFullConfig(t *testing.T) {
 	ed := attach(t, files(t, `return {
 		options = { tabsize = 2, theme = "light", line_numbers = false, log_keep = "7d", autoindent = false, tabstospaces = true, key_viewer = false,
+			softwrap = true, recovery = false, remember_place = false, colors = { background = "#0A0b0c", strings = "#ffffff" },
 			highlight = { go = true, bash = { "comments", "strings" }, lua = false } },
 		keys = {
 			["Ctrl-D"] = function() nordo.insert("from lua") end,
@@ -83,9 +84,10 @@ func TestLoadFullConfig(t *testing.T) {
 		macros = { twice = { trace = "status", "duplicate_line", function() nordo.message("ok") end, "duplicate_line" } },
 		plugins = {},
 	}`))
-	want := editor.Options{TabSize: 2, Theme: "light", LogKeep: "7d", TabsToSpaces: true, Highlight: map[string][]string{
-		"Go": syntax.Groups, "Shell": {"comments", "strings"}, "Lua": nil,
-	}}
+	want := editor.Options{TabSize: 2, Theme: "light", LogKeep: "7d", TabsToSpaces: true, SoftWrap: true,
+		Colors: map[string]int32{"background": 0x0a0b0c, "strings": 0xffffff}, Highlight: map[string][]string{
+			"Go": syntax.Groups, "Shell": {"comments", "strings"}, "Lua": nil,
+		}}
 	if !reflect.DeepEqual(ed.Options, want) {
 		t.Fatalf("got %#v, want %#v", ed.Options, want)
 	}
@@ -109,6 +111,11 @@ func TestBadConfigs(t *testing.T) {
 		`return { options = { tabsize = 2.5 } }`:                     "tabsize",
 		`return { options = { theme = "pink" } }`:                    "theme",
 		`return { options = { line_numbers = 1 } }`:                  "line_numbers",
+		`return { options = { softwrap = 1 } }`:                      "softwrap",
+		`return { options = { colors = "red" } }`:                    "colors",
+		`return { options = { colors = { sky = "#ffffff" } } }`:      "sky",
+		`return { options = { colors = { text = "red" } } }`:         "colors.text",
+		`return { options = { colors = { text = "#fffffff" } } }`:    "colors.text",
 		`return { options = { project_config = 1 } }`:                "project_config",
 		`return { options = { key_viewer = 1 } }`:                    "key_viewer",
 		`return { options = { highlight = true } }`:                  "highlight",

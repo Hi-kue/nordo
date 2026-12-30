@@ -88,7 +88,7 @@ func loadProject(path string, ed *editor.Editor) (*section, error) {
 		}
 	}
 	if options, ok := table.RawGetString("options").(*lua.LTable); ok {
-		for _, name := range []string{"project_config", "log_keep"} {
+		for _, name := range []string{"project_config", "log_keep", "recovery", "remember_place"} {
 			if options.RawGetString(name) != lua.LNil {
 				return nil, fmt.Errorf("%s only works in your global config", name)
 			}

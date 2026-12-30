@@ -95,6 +95,28 @@ return {
 If the file is missing, Nordo uses its defaults. If it has a mistake, Nordo shows the error and still
 opens with the defaults.
 
+### Colours
+
+`theme` picks `"dark"` or `"light"`. To change some of its colours, list them in `colors`:
+
+```lua
+options = {
+  theme = "dark",
+  colors = { background = "#101014", strings = "#a5d680" },
+},
+```
+
+The names are `background`, `text`, `current_line`, `selection`, `match`, `line_numbers`, `status_bar` and
+`accent`, plus the kinds of code from Syntax Highlighting above.
+
+### Recovery and Your Place
+
+Nordo backs up unsaved changes a couple of seconds after you type. If it crashes, or the terminal closes, it
+offers them the next time you open that file. It also opens each file where you left the cursor.
+
+Both are kept in `~/.local/state/nordo/`, where only you can read the backups. Saving, or quitting without
+saving, deletes the backup. Turn them off with `recovery = false` and `remember_place = false` in `options`.
+
 ### Project Configs
 
 A project can have its own `nordo.cfg.lua`, which wins over your global one. Turn this on in the global
@@ -108,8 +130,8 @@ Nordo then uses the nearest `nordo.cfg.lua` in the open file's folder or any fol
 project doesn't set comes from your global config.
 
 A project's config might come from someone else, so it can only hold `options`, and `keys` for Nordo's own
-commands. Lua functions, macros, plugins, `log_keep` and `project_config` only work in the global config. If
-the project's config has a mistake, Nordo says so and ignores it.
+commands. Lua functions, macros, plugins, `log_keep`, `recovery`, `remember_place` and `project_config` only work in
+the global config. If the project's config has a mistake, Nordo says so and ignores it.
 
 ### Macros
 
@@ -164,6 +186,9 @@ shows above the status bar, and you can keep typing meanwhile. PageUp and PageDo
 closes it, or stops a command that is still running. `$` by itself runs the last command again. Commands
 run in the folder you started Nordo from and use the saved file, so save first. They can't ask for input.
 
+Alt-Z wraps long lines to fit the screen, or stops. Set `softwrap = true` in `options` to start that way.
+Wrapping never changes the file.
+
 When the cursor is at a bracket, Nordo marks it and its partner. `goto_bracket` in the command bar jumps
 between them, and you can bind it to a key.
 
@@ -215,6 +240,7 @@ internal/
   editor/           Cursor, selection, commands, keys, search and macros.
   config/           Finds, loads and checks nordo.cfg.lua.
   syntax/           Finds the parts of code to colour.
+  state/            Backups and cursor places, kept between runs.
   luaapi/           The nordo.* functions available in Lua.
   tui/              The terminal editor.
   gui/              The GUI editor.

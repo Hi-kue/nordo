@@ -138,6 +138,23 @@ func contrast(a, b tcell.Color) float64 {
 	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 }
 
+func TestCustomColours(t *testing.T) {
+	th := themeFor(editor.Options{Theme: "light", Colors: map[string]int32{"background": 0x010203, "strings": 0x040506}})
+	eq(t, th.text.GetBackground().Hex(), 0x010203)
+	eq(t, th.gutter.GetBackground().Hex(), 0x010203)
+	eq(t, th.text.GetForeground(), themes["light"].text.GetForeground())
+	eq(t, th.code["strings"].Hex(), 0x040506)
+	eq(t, th.code["types"], themes["light"].code["types"])
+	for name, p := range palettes {
+		for _, colour := range editor.ColorNames {
+			if _, ok := p[colour]; !ok {
+				t.Errorf("%s has no %s", name, colour)
+			}
+		}
+		eq(t, len(p), len(editor.ColorNames))
+	}
+}
+
 func TestCodeColoursAreReadable(t *testing.T) {
 	for name, th := range themes {
 		for _, group := range syntax.Groups {

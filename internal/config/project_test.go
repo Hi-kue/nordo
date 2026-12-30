@@ -91,6 +91,8 @@ func TestProjectConfigCannotRunAnything(t *testing.T) {
 		`return { keys = { ["ctrl-s"] = "nope" } }`:                 "nope",
 		`return { options = { log_keep = "1h" } }`:                  "log_keep",
 		`return { options = { project_config = false } }`:           "project_config",
+		`return { options = { recovery = false } }`:                 "recovery",
+		`return { options = { remember_place = false } }`:           "remember_place",
 		`return { options = { tabsize = 99 } }`:                     "tabsize",
 		`return {`:                                                  "nordo.cfg.lua",
 	} {

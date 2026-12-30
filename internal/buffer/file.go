@@ -76,7 +76,7 @@ func (b *Buffer) save(path string, want stamp, force bool) error {
 	if !force && disk != want {
 		return fmt.Errorf("%s: %w", path, ErrChanged)
 	}
-	if err := writeFile(path, b.String()); err != nil {
+	if err := WriteFile(path, b.String()); err != nil {
 		return err
 	}
 	b.path = path
@@ -85,11 +85,11 @@ func (b *Buffer) save(path string, want stamp, force bool) error {
 	return err
 }
 
-// writeFile writes a new file beside path, then renames it over path, so that
+// WriteFile writes a new file beside path, then renames it over path, so that
 // a full disk or a crash can't leave half a file.
 // shortcut: the file gets a new inode, so hard links to it are split and its
 // owner becomes the current user; write in place if someone needs those.
-func writeFile(path, text string) (err error) {
+func WriteFile(path, text string) (err error) {
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real
 	}

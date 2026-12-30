@@ -23,6 +23,7 @@ var builtins = map[string]Command{
 	"replace":     needsFrontend,
 
 	"toggle_comment":    toggleComment,
+	"toggle_wrap":       toggleWrap,
 	"goto_bracket":      gotoBracket,
 	"undo":              undo,
 	"redo":              redo,
@@ -102,6 +103,12 @@ func quit(e *Editor) error {
 func quitForce(e *Editor) error {
 	e.WantQuit = true
 	e.emit("quit")
+	return nil
+}
+
+func toggleWrap(e *Editor) error {
+	e.Options.SoftWrap = !e.Options.SoftWrap
+	e.goalCol = -1
 	return nil
 }
 
@@ -224,6 +231,13 @@ func (e *Editor) lineEnd() buffer.Pos {
 
 // vertical moves up or down, aiming for the column the run of moves began at.
 func (e *Editor) vertical(lines int, extend bool) error {
+	if e.MoveRows != nil {
+		if to, goal, ok := e.MoveRows(e.Cursor, e.goalCol, lines); ok {
+			e.MoveTo(to, extend)
+			e.goalCol = goal
+			return nil
+		}
+	}
 	col := e.goalCol
 	if col < 0 {
 		col = e.Cursor.Col

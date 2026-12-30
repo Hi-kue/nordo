@@ -48,7 +48,7 @@ func startWith(t *testing.T, clip clipboard, text string, setup ...func(*editor.
 		t.Fatal(err)
 	}
 	ed := editor.New(buf)
-	ed.LogDir = t.TempDir()
+	ed.LogDir, ed.StateDir = t.TempDir(), t.TempDir()
 	for _, fn := range setup {
 		fn(ed)
 	}
@@ -387,9 +387,9 @@ func TestKeyViewer(t *testing.T) {
 	s.keys(ctrlS)
 	s.see(1, "CTRL+S: Saves the file.")
 	eq(t, strings.HasSuffix(strings.TrimRight(s.row(0), " "), "╮"), true) // top right
-	s.keys(ctrlZ, ctrlZ, "\x1bz")
+	s.keys(ctrlZ, ctrlZ, "\x1bj")
 	s.see(2, "CTRL+Z ×2: Undoes the last change.")
-	s.see(3, "ALT+Z: Not set.")
+	s.see(3, "ALT+J: Not set.")
 	s.keys(ctrlC) // only the last three stay
 	s.see(3, "CTRL+C: ")
 	s.see(1, "CTRL+Z ×2")

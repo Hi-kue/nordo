@@ -32,6 +32,7 @@ var descriptions = map[string]string{
 	"tab":               "Indents the line or selection.",
 	"unindent":          "Moves lines back one indent.",
 	"goto_line":         "Goes to a line number.",
+	"toggle_wrap":       "Wraps long lines, or stops.",
 	"goto_bracket":      "Goes to the matching bracket.",
 	"toggle_comment":    "Comments lines out, or back in.",
 	"word_left":         "Moves one word left.",

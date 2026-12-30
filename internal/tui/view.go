@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strconv"
 	"unicode"
@@ -22,28 +23,49 @@ type theme struct {
 	code map[string]tcell.Color // for each of syntax.Groups
 }
 
-// newTheme takes the code colours in the order of syntax.Groups.
-func newTheme(bg, fg, line, selected, match, muted, bar, accent int32, code ...int32) theme {
-	colours := map[string]tcell.Color{}
-	for i, c := range code {
-		colours[syntax.Groups[i]] = tcell.NewHexColor(c)
+func newTheme(p map[string]int32) theme {
+	on := func(fg, bg string) tcell.Style {
+		return tcell.StyleDefault.Foreground(tcell.NewHexColor(p[fg])).Background(tcell.NewHexColor(p[bg]))
 	}
-	on := func(fg, bg int32) tcell.Style {
-		return tcell.StyleDefault.Foreground(tcell.NewHexColor(fg)).Background(tcell.NewHexColor(bg))
+	th := theme{
+		text: on("text", "background"), line: on("text", "current_line"),
+		selected: on("text", "selection"), match: on("text", "match"),
+		gutter: on("line_numbers", "background"), gutterNow: on("accent", "current_line"),
+		status: on("text", "status_bar"), prompt: on("accent", "status_bar"),
+		code: map[string]tcell.Color{},
 	}
-	return theme{
-		text: on(fg, bg), line: on(fg, line), selected: on(fg, selected), match: on(fg, match),
-		gutter: on(muted, bg), gutterNow: on(accent, line),
-		status: on(fg, bar), prompt: on(accent, bar),
-		code: colours,
+	for _, group := range syntax.Groups {
+		th.code[group] = tcell.NewHexColor(p[group])
 	}
+	return th
 }
 
-var themes = map[string]theme{
-	"dark": newTheme(0x1b1d23, 0xd7dae0, 0x23262e, 0x3b4a6b, 0x5c4b1f, 0x6b7280, 0x2c303a, 0x8ab4f8,
-		0xc792ea, 0x5ccfe6, 0x82aaff, 0xff8f80, 0xf5a767, 0xa5d680, 0x8a93a3),
-	"light": newTheme(0xfafafa, 0x24292f, 0xf0f1f3, 0xbcd6fb, 0xffe08a, 0x7d8590, 0xe4e6ea, 0x0b57d0,
-		0x8a2fb8, 0x0a6a7a, 0x1f55c4, 0xb3261e, 0x924900, 0x2c6e1f, 0x626a75),
+// palettes hold every one of editor.ColorNames for each theme.
+var palettes = map[string]map[string]int32{
+	"dark": {
+		"background": 0x1b1d23, "text": 0xd7dae0, "current_line": 0x23262e, "selection": 0x3b4a6b,
+		"match": 0x5c4b1f, "line_numbers": 0x6b7280, "status_bar": 0x2c303a, "accent": 0x8ab4f8,
+		"keywords": 0xc792ea, "types": 0x5ccfe6, "functions": 0x82aaff, "constants": 0xff8f80,
+		"numbers": 0xf5a767, "strings": 0xa5d680, "comments": 0x8a93a3,
+	},
+	"light": {
+		"background": 0xfafafa, "text": 0x24292f, "current_line": 0xf0f1f3, "selection": 0xbcd6fb,
+		"match": 0xffe08a, "line_numbers": 0x7d8590, "status_bar": 0xe4e6ea, "accent": 0x0b57d0,
+		"keywords": 0x8a2fb8, "types": 0x0a6a7a, "functions": 0x1f55c4, "constants": 0xb3261e,
+		"numbers": 0x924900, "strings": 0x2c6e1f, "comments": 0x626a75,
+	},
+}
+
+var themes = map[string]theme{"dark": newTheme(palettes["dark"]), "light": newTheme(palettes["light"])}
+
+// themeFor is the theme with the config's own colours in it.
+func themeFor(o editor.Options) theme {
+	if len(o.Colors) == 0 {
+		return themes[o.Theme]
+	}
+	p := maps.Clone(palettes[o.Theme])
+	maps.Copy(p, o.Colors)
+	return newTheme(p)
 }
 
 // cell is one character as it is drawn.
@@ -112,6 +134,7 @@ func colAt(line string, x, tab int) int {
 type view struct {
 	w, h      int
 	top, left int // first line and screen column shown
+	topRow    int // first row shown of the top line, if lines wrap
 	pane      int // rows above the status bar that aren't text
 }
 
@@ -128,29 +151,42 @@ func (v *view) gutter(ed *editor.Editor) int {
 // follow scrolls just enough to show the cursor.
 func (v *view) follow(ed *editor.Editor) {
 	line := ed.Cursor.Line
+	x := displayCol(ed.Buf.Line(line), ed.Cursor.Col, ed.Options.TabSize)
+	if ed.Options.SoftWrap {
+		v.left = 0
+		at := row{line, rowAt(v.starts(ed, line), x)}
+		if top := (row{v.top, v.topRow}); at.before(top) {
+			v.top, v.topRow = at.line, at.n
+		} else if v.step(ed, top, v.rows()-1).before(at) {
+			top = v.step(ed, at, 1-v.rows())
+			v.top, v.topRow = top.line, top.n
+		}
+		return
+	}
+	v.topRow = 0
 	v.top = min(v.top, line)
 	v.top = max(v.top, line-v.rows()+1)
-	x := displayCol(ed.Buf.Line(line), ed.Cursor.Col, ed.Options.TabSize)
 	v.left = min(v.left, x)
 	v.left = max(v.left, x-max(1, v.w-v.gutter(ed))+1)
 }
 
-func (v *view) scroll(ed *editor.Editor, lines int) {
-	v.top = max(0, min(v.top+lines, ed.Buf.LineCount()-1))
+func (v *view) scroll(ed *editor.Editor, rows int) {
+	top := v.step(ed, row{v.top, v.topRow}, rows)
+	v.top, v.topRow = top.line, top.n
 }
 
 // posAt is the text position under a screen position.
 func (v *view) posAt(ed *editor.Editor, x, y int) buffer.Pos {
-	line := v.top + max(0, min(y, v.rows()-1))
-	if line >= ed.Buf.LineCount() {
+	y = max(0, min(y, v.rows()-1))
+	at := v.step(ed, row{v.top, v.topRow}, y)
+	if v.step(ed, at, -y) != (row{v.top, v.topRow}) { // below the last line
 		return ed.Buf.End()
 	}
-	x = max(0, x-v.gutter(ed)) + v.left
-	return buffer.Pos{Line: line, Col: colAt(ed.Buf.Line(line), x, ed.Options.TabSize)}
+	return v.posIn(ed, at, max(0, x-v.gutter(ed)))
 }
 
 func (a *app) draw() {
-	ed, v, th := a.ed, &a.view, themes[a.ed.Options.Theme]
+	ed, v, th := a.ed, &a.view, themeFor(a.ed.Options)
 	a.scr.SetStyle(th.text)
 	a.scr.Clear()
 	a.scr.HideCursor()
@@ -160,17 +196,27 @@ func (a *app) draw() {
 	// The limit keeps typing quick when a bracket is never closed.
 	bracket, partner, paired := ed.Bracket(2000)
 
-	for y := 0; y < min(v.rows(), v.h-1) && v.top+y < ed.Buf.LineCount(); y++ {
-		n := v.top + y
+	limit := min(v.rows(), v.h-1)
+	cursorX, cursorY := -1, -1
+	for n, y := v.top, -v.topRow; y < limit && n < ed.Buf.LineCount(); n++ {
+		starts := v.starts(ed, n)
 		text, number := th.text, th.gutter
 		if n == ed.Cursor.Line {
 			text, number = th.line, th.gutterNow
-			a.scr.FillArea(0, y, v.w, 1, ' ', text)
+			for i := max(0, y); i < min(y+len(starts), limit); i++ {
+				a.scr.FillArea(0, i, v.w, 1, ' ', text)
+			}
+			x := displayCol(ed.Buf.Line(n), ed.Cursor.Col, ed.Options.TabSize)
+			r := rowAt(starts, x)
+			cursorX, cursorY = gutter+x-starts[r], y+r
+			if ed.Options.SoftWrap { // a space may hang over the edge
+				cursorX = min(cursorX, v.w-1)
+			}
 		}
-		if gutter > 0 {
+		if gutter > 0 && y >= 0 {
 			a.scr.PutStrStyled(0, y, fmt.Sprintf("%*d", gutter-1, n+1), number)
 		}
-		end := 0
+		end, r := 0, 0
 		matches := ed.Matches(ed.Buf.Line(n))
 		spans := code.Line(n)
 		styleAt := func(col int) tcell.Style {
@@ -196,11 +242,17 @@ func (a *app) draw() {
 			return text
 		}
 		eachCell(ed.Buf.Line(n), ed.Options.TabSize, func(c cell) bool {
-			x := gutter + c.x - v.left
+			for r+1 < len(starts) && c.x >= starts[r+1] {
+				r++
+			}
+			x, y := gutter+c.x-starts[r], y+r
 			end = c.x + c.w
 			switch {
-			case x >= v.w:
+			case y >= limit:
 				return false
+			case y < 0:
+			case x >= v.w:
+				return ed.Options.SoftWrap
 			case x < gutter || x+c.w > v.w: // cut by an edge
 				for i := max(x, gutter); i < min(x+c.w, v.w); i++ {
 					a.scr.Put(i, y, " ", styleAt(c.col))
@@ -213,14 +265,14 @@ func (a *app) draw() {
 			return true
 		})
 		// Show that a selection includes the end of the line.
-		if x := gutter + end - v.left; selecting && n >= from.Line && n < to.Line && x >= gutter {
-			a.scr.Put(x, y, " ", th.selected)
+		if x := gutter + end - starts[r]; selecting && n >= from.Line && n < to.Line && x >= gutter && y+r >= 0 && y+r < limit {
+			a.scr.Put(x, y+r, " ", th.selected)
 		}
+		y += len(starts)
 	}
 
-	y := ed.Cursor.Line - v.top
-	x := gutter + displayCol(ed.Buf.Line(ed.Cursor.Line), ed.Cursor.Col, ed.Options.TabSize) - v.left
-	if a.prompt == nil && y >= 0 && y < min(v.rows(), v.h-1) && x >= gutter && x < v.w {
+	x, y := cursorX, cursorY
+	if a.prompt == nil && y >= 0 && y < limit && x >= gutter && x < v.w {
 		a.scr.ShowCursor(x, y)
 	}
 	a.drawOutput(th)
