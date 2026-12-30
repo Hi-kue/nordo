@@ -580,3 +580,49 @@ func TestTinyAndResizedScreens(t *testing.T) {
 	s.keys(ctrlQ)
 	s.exits()
 }
+
+func TestSaveAsAsksBeforeOverwriting(t *testing.T) {
+	t.Chdir(t.TempDir())
+	taken := "taken" // short, so that the whole question fits
+	os.WriteFile(taken, []byte("keep me"), 0o644)
+	s := start(t, "mine")
+	s.see(0, "mine")
+	s.keys(ctrlE, "save "+taken, enter)
+	s.see(9, "Overwrite it?")
+	s.keys("n")
+	s.wait("the question goes away", func() bool { return !strings.Contains(s.row(9), "Overwrite it?") })
+	b, _ := os.ReadFile(taken)
+	eq(t, string(b), "keep me")
+	s.keys(ctrlE, "save "+taken, enter)
+	s.see(9, "Overwrite it?")
+	s.keys("y")
+	s.see(9, "saved")
+	b, _ = os.ReadFile(taken)
+	eq(t, string(b), "mine")
+	s.keys(ctrlQ)
+	s.exits()
+}
+
+func TestEmptyPasteKeepsTheSelection(t *testing.T) {
+	s := start(t, "hello")
+	s.see(0, "hello")
+	s.keys("\x01", "\x1b[200~\x1b[201~", ctrlS)
+	s.see(9, "saved")
+	s.file("hello")
+	s.keys(ctrlQ)
+	s.exits()
+}
+
+func TestBigPasteIsQuick(t *testing.T) {
+	s := start(t, "old")
+	s.see(0, "old")
+	text := strings.Repeat("some words to paste, ok\n", 8_000)
+	begin := time.Now()
+	s.keys("\x1b[200~"+strings.ReplaceAll(text, "\n", "\r")+"\x1b[201~", ctrlS)
+	s.wait("the paste is saved", func() bool { b, _ := os.ReadFile(s.path); return string(b) == text+"old" })
+	if took := time.Since(begin); took > 3*time.Second {
+		t.Fatalf("took %v", took)
+	}
+	s.keys(ctrlQ)
+	s.exits()
+}

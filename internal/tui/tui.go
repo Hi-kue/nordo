@@ -106,7 +106,9 @@ func RunOn(scr tcell.Screen, ed *editor.Editor, clip Clipboard) error {
 	for !ed.WantQuit {
 		a.watchChanges()
 		a.watchClock()
-		a.draw()
+		if !a.pasting { // each pasted character comes as a key of its own
+			a.draw()
+		}
 		select {
 		case ev, ok := <-scr.EventQ():
 			if !ok {
@@ -217,6 +219,9 @@ func (a *app) endPaste() {
 	text := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(a.pasted.String())
 	a.pasted.Reset()
 	a.hideKeys()
+	if text == "" { // the clipboard may hold a picture
+		return
+	}
 	if a.prompt != nil {
 		a.promptText(text)
 		return
