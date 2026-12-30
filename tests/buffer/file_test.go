@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -171,4 +172,28 @@ func TestSaveAs(t *testing.T) {
 	}
 	eq(t, b.Path(), p)
 	eq(t, read(t, p), "text")
+}
+
+func TestSaveNeverShowsAPrivateFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip()
+	}
+	p := write(t, "f", "x")
+	os.Chmod(p, 0o600)
+	done := make(chan error)
+	go func() { done <- WriteFile(p, strings.Repeat("secret", 4<<20)) }()
+	for {
+		select {
+		case err := <-done:
+			eq(t, err, nil)
+			return
+		default:
+		}
+		files, _ := os.ReadDir(filepath.Dir(p))
+		for _, f := range files {
+			if info, err := f.Info(); err == nil && info.Mode().Perm() != 0o600 {
+				t.Fatalf("%s is %v during the save", f.Name(), info.Mode())
+			}
+		}
+	}
 }

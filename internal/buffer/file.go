@@ -93,9 +93,9 @@ func WriteFile(path, text string) (err error) {
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real
 	}
-	mode := fs.FileMode(0)
+	mode, exists := fs.FileMode(0o666), false
 	if st, err := os.Stat(path); err == nil {
-		mode = st.Mode().Perm()
+		mode, exists = st.Mode().Perm(), true
 		// Renaming would get around a read-only file, so ask first.
 		f, err := os.OpenFile(path, os.O_WRONLY, 0)
 		if err != nil {
@@ -104,7 +104,9 @@ func WriteFile(path, text string) (err error) {
 		f.Close()
 	}
 	tmp := filepath.Join(filepath.Dir(path), fmt.Sprintf(".%s.nordo-%d", filepath.Base(path), os.Getpid()))
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o666)
+	// The mode is right from the start, so that nobody can read a private file
+	// while it is written.
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
 		return err
 	}
@@ -114,7 +116,7 @@ func WriteFile(path, text string) (err error) {
 		}
 	}()
 	_, err = f.WriteString(text)
-	if err == nil && mode != 0 {
+	if err == nil && exists { // the umask may have taken some away
 		err = f.Chmod(mode)
 	}
 	if err == nil {
