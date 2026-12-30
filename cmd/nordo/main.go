@@ -22,6 +22,7 @@ func main() {
 	switch mode {
 	case "help":
 		fmt.Print(cli.Usage)
+		return
 	case "gui":
 		fmt.Fprintln(os.Stderr, "GUI mode is not built yet (phase 2)")
 		os.Exit(2)
