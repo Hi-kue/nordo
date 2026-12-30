@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/clipperhouse/displaywidth"
 
@@ -176,6 +177,7 @@ func (e *Editor) Press(key string) (bool, error) {
 
 // TypeText replaces the selection with text, or inserts it at the cursor.
 func (e *Editor) TypeText(text string) {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
 	edit := func() {
 		e.deleteSelection()
 		e.Cursor = e.Buf.Insert(e.Cursor, text)

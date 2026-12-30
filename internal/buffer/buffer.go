@@ -110,10 +110,13 @@ func (b *Buffer) Text(from, to Pos) string {
 	return strings.Join(append(parts, b.lines[to.Line][:j]), "\n")
 }
 
-// Insert adds text and returns the position after it.
+// Insert adds text and returns the position after it. Only a buffer that saves
+// with "\r\n" drops the "\r"s, as it adds them back.
 func (b *Buffer) Insert(at Pos, text string) Pos {
 	at = b.Clamp(at)
-	text = strings.ReplaceAll(text, "\r\n", "\n")
+	if b.crlf {
+		text = strings.ReplaceAll(text, "\r\n", "\n")
+	}
 	if text == "" {
 		return at
 	}

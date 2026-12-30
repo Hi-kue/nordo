@@ -291,3 +291,24 @@ func TestOpenPath(t *testing.T) {
 	eq(t, e.Buf.String(), "other")
 	eq(t, e.Cursor, pos(0, 0))
 }
+
+func TestRecoverKeepsLineEndings(t *testing.T) {
+	for _, text := range []string{"a\r\nb\nc\r\n", "a\r\nb\r\n", "a\nb\n"} {
+		e := newEd(text)
+		e.TypeText("x")
+		e.Recover("new\n"+text, pos(0, 0))
+		want := "new\n" + text
+		if text == "a\r\nb\r\n" { // a file with one kind of ending keeps it
+			want = "new\r\n" + text
+		}
+		eq(t, e.Buf.String(), want)
+		run(t, e, "undo")
+		eq(t, e.Buf.String(), "x"+text)
+	}
+}
+
+func TestTypedTextNeverAddsWindowsEndings(t *testing.T) {
+	e := newEd("a\n")
+	e.TypeText("x\r\ny")
+	eq(t, e.Buf.String(), "x\nya\n")
+}
