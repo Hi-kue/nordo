@@ -21,7 +21,16 @@ func FollowProjects(ed *editor.Editor, global string) error {
 		return nil
 	}
 	options, keys := ed.Options, ed.Keys
+	wrap, toggled := options.SoftWrap, false
 	apply := func() error {
+		// Once the user has switched wrapping by hand, that wins.
+		now := ed.Options.SoftWrap
+		toggled = toggled || now != wrap
+		defer func() {
+			if wrap = ed.Options.SoftWrap; toggled {
+				ed.Options.SoftWrap = now
+			}
+		}()
 		ed.Options, ed.Keys = options, keys
 		path := FindProject(ed.Buf.Path(), global)
 		if path == "" {

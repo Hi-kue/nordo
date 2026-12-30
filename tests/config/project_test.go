@@ -57,6 +57,22 @@ func TestProjectConfigWins(t *testing.T) {
 	eq(t, ed.Options.TabSize, 8)
 }
 
+func TestToggledWrapSurvivesOpeningAFile(t *testing.T) {
+	proj := filepath.Dir(files(t, `return { options = { softwrap = true } }`))
+	other := t.TempDir()
+	ed, err := inProject(t, projectsOn, filepath.Join(other, "a"))
+	eq(t, err, nil)
+	eq(t, ed.OpenPath(filepath.Join(proj, "b"), true), nil)
+	eq(t, ed.Options.SoftWrap, true) // the project decides until the user does
+	eq(t, ed.OpenPath(filepath.Join(other, "c"), true), nil)
+	eq(t, ed.Options.SoftWrap, false)
+	eq(t, ed.Run("toggle_wrap"), nil)
+	for _, dir := range []string{other, proj, other} {
+		eq(t, ed.OpenPath(filepath.Join(dir, "d"), true), nil)
+		eq(t, ed.Options.SoftWrap, true)
+	}
+}
+
 func TestFindProject(t *testing.T) {
 	path := files(t, "return {}", "sub/x", "")
 	t.Chdir(filepath.Dir(path))
