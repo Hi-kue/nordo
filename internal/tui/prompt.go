@@ -151,6 +151,8 @@ func (a *app) askCommand() {
 		arg = strings.TrimSpace(arg)
 		switch {
 		case line == "":
+		case line[0] == '$': // only typed here, never from a config or a plugin
+			a.report(a.askedShell(strings.TrimSpace(line[1:])))
 		case a.ed.Known(line):
 			a.report(a.ed.Run(line))
 		case name == "open" && arg != "":

@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -62,6 +63,9 @@ func (m *Keymap) Bind(key string, b Binding) error {
 	return nil
 }
 
+// Clone returns a copy that can be changed on its own.
+func (m *Keymap) Clone() *Keymap { return &Keymap{bindings: maps.Clone(m.bindings)} }
+
 // Lookup finds the binding for a canonical key name.
 func (m *Keymap) Lookup(key string) (Binding, bool) {
 	b, ok := m.bindings[key]
@@ -89,6 +93,9 @@ func DefaultKeymap() *Keymap {
 		"ctrl-r": "replace",
 
 		"ctrl-l": "goto_line",
+
+		"ctrl-/": "toggle_comment",
+		"alt-/":  "toggle_comment",
 
 		"ctrl-space": "show_keys",
 

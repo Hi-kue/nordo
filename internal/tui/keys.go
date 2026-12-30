@@ -41,6 +41,9 @@ func translateKey(ev *tcell.EventKey) (key, text string) {
 		} else {
 			base = strings.ToLower(base)
 		}
+		if ctrl && base == "_" {
+			base = "/" // what many terminals send for ctrl-/
+		}
 		if base == " " {
 			base = "space"
 		}

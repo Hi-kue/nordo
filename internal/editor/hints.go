@@ -32,6 +32,8 @@ var descriptions = map[string]string{
 	"tab":               "Indents the line or selection.",
 	"unindent":          "Moves lines back one indent.",
 	"goto_line":         "Goes to a line number.",
+	"goto_bracket":      "Goes to the matching bracket.",
+	"toggle_comment":    "Comments lines out, or back in.",
 	"word_left":         "Moves one word left.",
 	"word_right":        "Moves one word right.",
 	"select_word_left":  "Selects one word left.",
@@ -109,7 +111,7 @@ func (e *Editor) Hints() []Hint {
 }
 
 func (e *Editor) describe(name string) string {
-	if e.isMacro(name) {
+	if e.IsMacro(name) {
 		return "Runs your " + name + " macro."
 	}
 	return cmp.Or(descriptions[name], "Runs "+name+".")

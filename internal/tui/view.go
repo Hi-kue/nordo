@@ -112,9 +112,10 @@ func colAt(line string, x, tab int) int {
 type view struct {
 	w, h      int
 	top, left int // first line and screen column shown
+	pane      int // rows above the status bar that aren't text
 }
 
-func (v *view) rows() int { return max(1, v.h-1) }
+func (v *view) rows() int { return max(1, v.h-1-v.pane) }
 
 // gutter is the width of the line numbers.
 func (v *view) gutter(ed *editor.Editor) int {
@@ -155,9 +156,11 @@ func (a *app) draw() {
 	a.scr.HideCursor()
 	gutter := v.gutter(ed)
 	from, to, selecting := ed.Selection()
-	a.syntax.Use(ed.Buf, ed.Options.Highlight)
+	code := ed.Syntax()
+	// The limit keeps typing quick when a bracket is never closed.
+	bracket, partner, paired := ed.Bracket(2000)
 
-	for y := 0; y < v.h-1 && v.top+y < ed.Buf.LineCount(); y++ {
+	for y := 0; y < min(v.rows(), v.h-1) && v.top+y < ed.Buf.LineCount(); y++ {
 		n := v.top + y
 		text, number := th.text, th.gutter
 		if n == ed.Cursor.Line {
@@ -169,7 +172,7 @@ func (a *app) draw() {
 		}
 		end := 0
 		matches := ed.Matches(ed.Buf.Line(n))
-		spans := a.syntax.Line(n)
+		spans := code.Line(n)
 		styleAt := func(col int) tcell.Style {
 			p := buffer.Pos{Line: n, Col: col}
 			if selecting && !p.Less(from) && p.Less(to) {
@@ -180,6 +183,9 @@ func (a *app) draw() {
 			}
 			if len(matches) > 0 && matches[0][0] <= col {
 				return th.match
+			}
+			if paired && (p == bracket || p == partner) {
+				return text.Foreground(th.prompt.GetForeground()).Bold(true).Underline(true)
 			}
 			for len(spans) > 0 && spans[0].End <= col {
 				spans = spans[1:]
@@ -214,9 +220,10 @@ func (a *app) draw() {
 
 	y := ed.Cursor.Line - v.top
 	x := gutter + displayCol(ed.Buf.Line(ed.Cursor.Line), ed.Cursor.Col, ed.Options.TabSize) - v.left
-	if a.prompt == nil && y >= 0 && y < v.h-1 && x >= gutter && x < v.w {
+	if a.prompt == nil && y >= 0 && y < min(v.rows(), v.h-1) && x >= gutter && x < v.w {
 		a.scr.ShowCursor(x, y)
 	}
+	a.drawOutput(th)
 	a.drawViewer(th, x, y)
 	if a.showKeys {
 		a.drawKeys(th)
@@ -253,7 +260,7 @@ func (a *app) drawStatus(th theme) {
 	}
 	right := fmt.Sprintf("Ln %d, Col %d ", ed.Cursor.Line+1, ed.Cursor.Col+1)
 	if a.running != "" {
-		right = fmt.Sprintf("running %s, Esc stops it | %s", a.running, right)
+		right = fmt.Sprintf("running %s, Esc stops it | %s", fit(a.running, min(width(a.running), 30)), right)
 	}
 	edge := max(0, w-len(right))
 	left := name

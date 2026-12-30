@@ -85,6 +85,33 @@ func TestOnlyWhatWasAskedFor(t *testing.T) {
 	}
 }
 
+func TestBashHereDocuments(t *testing.T) {
+	for _, c := range []struct{ text, want string }{ // want is the colour of each line's first word
+		{"cat <<EOF\nif don't\n EOF\nEOF\nif x", "functions strings strings strings keywords"},
+		{"cat <<-'E F' | wc\nif\n\tE F\nif x", "functions strings strings keywords"},
+		{"cat <<\\END\nif\nEND\nif x", "functions strings strings keywords"},
+		{"cat <<EOF\n\nEOF\nif x", "functions - strings keywords"},
+		{"cat <<<EOF\nif x", "functions keywords"},
+		{"echo $((1 << n))\nif x", "functions keywords"},
+		{"echo '<<EOF'\nif x", "functions keywords"},
+		{"# <<EOF\nif x", "comments keywords"},
+	} {
+		h := Highlighter{}
+		h.Use(open(t, "a.sh", c.text), all("bash"))
+		var got []string
+		for n := range strings.Split(c.text, "\n") {
+			first := "-"
+			if spans := h.Line(n); len(spans) > 0 {
+				first = spans[0].Group
+			}
+			got = append(got, first)
+		}
+		if s := strings.Join(got, " "); s != c.want {
+			t.Errorf("%q:\ngot  %s\nwant %s", c.text, s, c.want)
+		}
+	}
+}
+
 // However the text is edited, the colours must match those of a fresh start.
 func TestColoursFollowEdits(t *testing.T) {
 	b := open(t, "a.go", strings.Repeat("x := 1\n", 40))
@@ -92,6 +119,11 @@ func TestColoursFollowEdits(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	bits := []string{"/*", "*/", "`", "\"", "\n", "a\nb\nc", "//", "func", " "}
 	for step := range 3000 {
+		name := []string{"Go", "Shell"}[step/1500]
+		if step == 1500 {
+			b = open(t, "a.sh", b.String())
+			bits = append(bits, "<<a", "\na\n", "'")
+		}
 		at := b.Clamp(buffer.Pos{Line: r.IntN(b.LineCount()), Col: r.IntN(8)})
 		switch r.IntN(5) {
 		case 0:
@@ -106,10 +138,10 @@ func TestColoursFollowEdits(t *testing.T) {
 		if step%3 > 0 { // several edits can come between two draws
 			continue
 		}
-		h.Use(b, all("go"))
+		h.Use(b, all(name))
 		fresh := Highlighter{}
 		other := buffer.New(b.String())
-		fresh.buf, fresh.lang, fresh.groups = other, h.lang, h.groups
+		fresh.buf, fresh.lang, fresh.groups, fresh.states = other, h.lang, h.groups, []state{{}}
 		for range 5 {
 			n := r.IntN(b.LineCount())
 			if got, want := fmt.Sprint(h.Line(n)), fmt.Sprint(fresh.Line(n)); got != want {

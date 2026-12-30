@@ -29,9 +29,9 @@ type Config struct {
 func DefaultPath() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "nordo.cfg.lua"
+		return fileName
 	}
-	return filepath.Join(home, ".config", "nordo", "nordo.cfg.lua")
+	return filepath.Join(home, ".config", "nordo", fileName)
 }
 
 // Default returns the config that ships with Nordo.

@@ -95,6 +95,22 @@ return {
 If the file is missing, Nordo uses its defaults. If it has a mistake, Nordo shows the error and still
 opens with the defaults.
 
+### Project Configs
+
+A project can have its own `nordo.cfg.lua`, which wins over your global one. Turn this on in the global
+config:
+
+```lua
+options = { project_config = true },
+```
+
+Nordo then uses the nearest `nordo.cfg.lua` in the open file's folder or any folder above it. Whatever the
+project doesn't set comes from your global config.
+
+A project's config might come from someone else, so it can only hold `options`, and `keys` for Nordo's own
+commands. Lua functions, macros, plugins, `log_keep` and `project_config` only work in the global config. If
+the project's config has a mistake, Nordo says so and ignores it.
+
 ### Macros
 
 Type a macro's name in the command bar (Ctrl-E), or bind it to a key. In the example above, `clean-up`
@@ -137,11 +153,19 @@ options = {
 | Ctrl-Space               | Show all keys      | Ctrl-E | Open Command Bar |
 | Tab / Shift-Tab          | Indent / unindent  | Ctrl-L | Go to Line       |
 | Alt-Left / Alt-Right     | Move by word       | Ctrl-W | Delete Word      |
-|                          |                    | Ctrl-R | Replace          |
+| Ctrl-/ or Alt-/          | Toggle comment     | Ctrl-R | Replace          |
 
 These follow micro's defaults, and you can change any of them in `keys`. To see every key and command while
 you edit, press Ctrl-Space: a box opens at the bottom right. The up and down arrows or the mouse wheel
 scroll it, and any other key closes it.
+
+To run a shell command, press Ctrl-E and type `$` before it, such as `$ python3 hello.py`. What it prints
+shows above the status bar, and you can keep typing meanwhile. PageUp and PageDown scroll it, and Esc
+closes it, or stops a command that is still running. `$` by itself runs the last command again. Commands
+run in the folder you started Nordo from and use the saved file, so save first. They can't ask for input.
+
+When the cursor is at a bracket, Nordo marks it and its partner. `goto_bracket` in the command bar jumps
+between them, and you can bind it to a key.
 
 Find marks every match until you press Esc, and ignores case. Replace asks about each match in turn: `y`
 replaces it, `n` skips it and `a` replaces all the rest. It only matches text with the same case.

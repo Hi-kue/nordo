@@ -56,12 +56,12 @@ func tab(e *Editor) error {
 		if e.usesSpaces() {
 			unit = strings.Repeat(" ", e.Options.TabSize)
 		}
-		e.eachSelectedLine(func(n int) int {
+		e.eachSelectedLine(func(n int) (at, moved int) {
 			if e.Buf.Line(n) == "" {
-				return 0
+				return 0, 0
 			}
 			e.Buf.Insert(buffer.Pos{Line: n}, unit)
-			return len(unit)
+			return 0, len(unit)
 		})
 		return nil
 	}
@@ -82,34 +82,42 @@ func tab(e *Editor) error {
 }
 
 func unindent(e *Editor) error {
-	e.eachSelectedLine(func(n int) int {
+	e.eachSelectedLine(func(n int) (at, moved int) {
 		indent := indentOf(e.Buf.Line(n))
 		cut := min(len(indent), e.Options.TabSize)
 		if i := strings.IndexByte(indent[:cut], '\t'); i >= 0 {
 			cut = i + 1
 		}
 		e.Buf.Delete(buffer.Pos{Line: n}, buffer.Pos{Line: n, Col: cut})
-		return -cut
+		return 0, -cut
 	})
 	return nil
 }
 
-// eachSelectedLine runs fn on every line the selection covers, or the cursor's
-// line, as one undo step. fn returns how many columns the line's text moved,
-// so that the selection can move with it.
-func (e *Editor) eachSelectedLine(fn func(n int) int) {
+// selectedLines returns the first and last line that the selection covers, or
+// the cursor's line.
+func (e *Editor) selectedLines() (first, last int) {
 	from, to, ok := e.Selection()
 	if !ok {
-		from, to = e.Cursor, e.Cursor
-	} else if to.Col == 0 {
+		return e.Cursor.Line, e.Cursor.Line
+	}
+	if to.Col == 0 {
 		to.Line-- // the selection only touches this line's start
 	}
+	return from.Line, to.Line
+}
+
+// eachSelectedLine runs fn on the selected lines as one undo step. fn returns
+// the column it changed the line at and how far the text after that moved, so
+// that the selection can move with it.
+func (e *Editor) eachSelectedLine(fn func(n int) (at, moved int)) {
+	first, last := e.selectedLines()
 	e.Buf.Group(func() {
-		for n := from.Line; n <= to.Line; n++ {
-			moved := fn(n)
+		for n := first; n <= last; n++ {
+			at, moved := fn(n)
 			for _, p := range []*buffer.Pos{&e.anchor, &e.Cursor} {
-				if p.Line == n && p.Col > 0 {
-					p.Col = max(0, p.Col+moved)
+				if p.Line == n && p.Col > at {
+					p.Col = max(at, p.Col+moved)
 				}
 			}
 		}

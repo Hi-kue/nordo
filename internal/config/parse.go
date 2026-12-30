@@ -75,7 +75,7 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 				return fmt.Errorf(`options.theme must be "dark" or "light"`)
 			}
 			return set(func(o *editor.Options) { o.Theme = v.String() })
-		case "line_numbers", "autoindent", "tabstospaces", "key_viewer":
+		case "line_numbers", "autoindent", "tabstospaces", "key_viewer", "project_config":
 			on, ok := v.(lua.LBool)
 			if !ok {
 				return fmt.Errorf("options.%s must be true or false", name)
@@ -84,6 +84,7 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 				field := map[string]*bool{
 					"line_numbers": &o.LineNumbers, "autoindent": &o.AutoIndent,
 					"tabstospaces": &o.TabsToSpaces, "key_viewer": &o.KeyViewer,
+					"project_config": &o.ProjectConfig,
 				}[name]
 				*field = bool(on)
 			})
@@ -93,6 +94,7 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 				return err
 			}
 			return set(func(o *editor.Options) {
+				o.Highlight = maps.Clone(o.Highlight) // others may still use the old one
 				if o.Highlight == nil {
 					o.Highlight = map[string][]string{}
 				}

@@ -306,7 +306,7 @@ func TestCtrlSpaceShowsTheKeys(t *testing.T) {
 
 	s.keys(ctrlSpace)
 	s.wait("the box", shown)
-	eq(t, strings.Contains(s.screen(), "CTRL+A: Selects everything."), true)
+	eq(t, strings.Contains(s.screen(), "CTRL+/: Comments"), true)
 	eq(t, strings.HasSuffix(strings.TrimRight(s.row(8), " "), "╯"), true) // bottom right
 	s.keys(ctrlSpace)                                                     // and again closes it
 	s.wait("closed", func() bool { return !shown() })
@@ -315,11 +315,11 @@ func TestCtrlSpaceShowsTheKeys(t *testing.T) {
 
 	// Arrows and the wheel scroll the box, not the text, and stop at its ends.
 	s.keys("\x1b[B")
-	s.wait("scrolled", func() bool { return !strings.Contains(s.screen(), "CTRL+A:") })
+	s.wait("scrolled", func() bool { return !strings.Contains(s.screen(), "CTRL+/:") })
 	s.keys("\x1b[A", "\x1b[A")
-	s.wait("scrolled back", func() bool { return strings.Contains(s.screen(), "CTRL+A:") })
+	s.wait("scrolled back", func() bool { return strings.Contains(s.screen(), "CTRL+/:") })
 	s.keys("\x1b[<65;5;5M")
-	s.wait("wheel", func() bool { return !strings.Contains(s.screen(), "CTRL+A:") })
+	s.wait("wheel", func() bool { return !strings.Contains(s.screen(), "CTRL+/:") })
 	for range 20 {
 		s.keys("\x1b[6~")
 	}
@@ -329,7 +329,7 @@ func TestCtrlSpaceShowsTheKeys(t *testing.T) {
 	s.see(0, "a b c")
 	s.wait("closed", func() bool { return !shown() })
 	s.keys(" ", ctrlE, "show_keys", enter)
-	s.wait("the box, from the top", func() bool { return strings.Contains(s.screen(), "CTRL+A:") })
+	s.wait("the box, from the top", func() bool { return strings.Contains(s.screen(), "CTRL+/:") })
 	s.keys(esc)
 	s.wait("closed", func() bool { return !shown() })
 	s.keys(ctrlS)
@@ -535,6 +535,35 @@ func TestHighlighting(t *testing.T) {
 	s.keys(ctrlF, "return", enter) // marked text keeps its plain colour
 	s.wait("a match", func() bool { return s.matched(1) == 6 && colour(s, 5, 1) == plain })
 	s.keys(ctrlQ)
+	s.exits()
+}
+
+func TestCtrlSlashComments(t *testing.T) {
+	s := start(t, "a", func(ed *editor.Editor) {
+		if err := ed.Buf.SaveAs(filepath.Join(t.TempDir(), "a.go"), true); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, key := range []string{"\x1f", "\x1b[47;5u", "\x1b/"} {
+		s.keys(key)
+		s.wait("a comment", func() bool { return strings.HasPrefix(s.row(0), "   1 // a") })
+		s.keys(key)
+		s.wait("no comment", func() bool { return strings.HasPrefix(s.row(0), "   1 a") })
+	}
+	s.keys(ctrlQ, "n")
+	s.exits()
+}
+
+func TestBracketsAreMarked(t *testing.T) {
+	s := start(t, "(a)")
+	marked := func(x int) bool {
+		return s.term.GetCell(vt.Coord{X: vt.Col(x), Y: 0}).S.Attr()&vt.Bold != 0
+	}
+	s.wait("both brackets", func() bool { return marked(5) && !marked(6) && marked(7) })
+	s.keys("x")
+	s.keys("\x1b[F", "y")
+	s.wait("none", func() bool { return !marked(6) && !marked(8) })
+	s.keys(ctrlQ, "n")
 	s.exits()
 }
 

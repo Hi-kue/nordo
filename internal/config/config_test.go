@@ -109,6 +109,7 @@ func TestBadConfigs(t *testing.T) {
 		`return { options = { tabsize = 2.5 } }`:                     "tabsize",
 		`return { options = { theme = "pink" } }`:                    "theme",
 		`return { options = { line_numbers = 1 } }`:                  "line_numbers",
+		`return { options = { project_config = 1 } }`:                "project_config",
 		`return { options = { key_viewer = 1 } }`:                    "key_viewer",
 		`return { options = { highlight = true } }`:                  "highlight",
 		`return { options = { highlight = { "go" } } }`:              "name",

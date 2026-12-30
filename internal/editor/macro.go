@@ -78,7 +78,8 @@ func (e *Editor) AddMacro(m Macro) error {
 	return nil
 }
 
-func (e *Editor) isMacro(name string) bool { _, ok := e.macros[name]; return ok }
+// IsMacro reports whether name is a macro.
+func (e *Editor) IsMacro(name string) bool { _, ok := e.macros[name]; return ok }
 
 // flatStep is a step with the macros inside it opened up. top is which step
 // of the outer macro it came from.
@@ -93,7 +94,7 @@ func (e *Editor) flatten(name string, inside []string) ([]flatStep, int, error) 
 	inside = append(inside, name)
 	var flat []flatStep
 	for i, s := range e.macros[name].Steps {
-		if !e.isMacro(s.Cmd) {
+		if !e.IsMacro(s.Cmd) {
 			if s.Cmd != "" && e.commands[s.Cmd] == nil {
 				return nil, i, fmt.Errorf("%w: %s", ErrUnknownCommand, s.Cmd)
 			}
@@ -122,7 +123,7 @@ func (e *Editor) RunMacro(ctx context.Context, name string) Result {
 	var steps []flatStep
 	var trace, logDir string
 	r.Err = e.Do(func() (err error) {
-		if !e.isMacro(name) {
+		if !e.IsMacro(name) {
 			return fmt.Errorf("%w: %s", ErrUnknownCommand, name)
 		}
 		trace, logDir = e.macros[name].Trace, e.LogDir
@@ -154,7 +155,7 @@ func (e *Editor) RunMacro(ctx context.Context, name string) Result {
 			err = ctx.Err()
 		case s.Shell != "":
 			var last lastLine
-			err = runShell(ctx, s.Shell, io.MultiWriter(log, &last))
+			err = RunShell(ctx, s.Shell, io.MultiWriter(log, &last))
 			r.LastLine = last.String()
 		case s.Fn != nil:
 			err = e.Do(s.Fn)
@@ -170,7 +171,9 @@ func (e *Editor) RunMacro(ctx context.Context, name string) Result {
 	return r
 }
 
-func runShell(ctx context.Context, command string, out io.Writer) error {
+// RunShell runs a shell command and waits for it, sending all it prints to
+// out.
+func RunShell(ctx context.Context, command string, out io.Writer) error {
 	cmd := shellCommand(ctx, command)
 	cmd.Stdout, cmd.Stderr = out, out
 	// Don't wait for a program the step left running in the background.

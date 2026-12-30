@@ -22,6 +22,8 @@ var builtins = map[string]Command{
 	"goto_line":   needsFrontend,
 	"replace":     needsFrontend,
 
+	"toggle_comment":    toggleComment,
+	"goto_bracket":      gotoBracket,
 	"undo":              undo,
 	"redo":              redo,
 	"copy":              copyText,

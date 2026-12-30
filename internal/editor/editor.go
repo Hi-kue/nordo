@@ -11,6 +11,7 @@ import (
 	"github.com/clipperhouse/displaywidth"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
+	"github.com/Hi-kue/nordo/internal/syntax"
 )
 
 var (
@@ -31,6 +32,8 @@ type Options struct {
 	Theme        string
 	Highlight    map[string][]string // groups to colour for each language, both named as in package syntax
 	LogKeep      string
+
+	ProjectConfig bool // let a project's own config win over the global one
 }
 
 // Command does one thing to the editor. An error is shown to the user.
@@ -58,11 +61,14 @@ type Editor struct {
 	SystemPaste func() (text string, ok bool)
 	// StartMacro, if set, runs a macro without waiting for it to finish.
 	StartMacro func(name string) error
+	// OnOpen, if set, runs after OpenPath has opened a file.
+	OnOpen func()
 
 	anchor   buffer.Pos
 	selected bool
 	goalCol  int // the column up and down aim for, or -1
 	search   search
+	syntax   syntax.Highlighter
 	typing   bool // the last edit was typing, which undoes as one step
 
 	commands map[string]Command
@@ -107,6 +113,9 @@ func (e *Editor) OpenPath(path string, force bool) error {
 		return err
 	}
 	e.setBuffer(buf)
+	if e.OnOpen != nil {
+		e.OnOpen()
+	}
 	return nil
 }
 
@@ -116,12 +125,12 @@ func (e *Editor) Register(name string, c Command) { e.commands[name] = c }
 
 // Known reports whether name is a command or a macro.
 func (e *Editor) Known(name string) bool {
-	return e.commands[name] != nil || e.isMacro(name)
+	return e.commands[name] != nil || e.IsMacro(name)
 }
 
 // Run runs a command or a macro by name.
 func (e *Editor) Run(name string) error {
-	if e.isMacro(name) {
+	if e.IsMacro(name) {
 		if e.StartMacro != nil {
 			return e.StartMacro(name)
 		}

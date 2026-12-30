@@ -13,14 +13,12 @@ import (
 	"github.com/gdamore/tcell/v3"
 
 	"github.com/Hi-kue/nordo/internal/editor"
-	"github.com/Hi-kue/nordo/internal/syntax"
 )
 
 type app struct {
 	ed     *editor.Editor
 	scr    tcell.Screen
 	view   view
-	syntax syntax.Highlighter
 	prompt *prompt
 
 	dragging bool
@@ -29,6 +27,9 @@ type app struct {
 
 	showKeys bool
 	keysTop  int // first hint shown
+
+	output    *output // nil if there is none
+	lastShell string
 
 	pressed []press          // what the key viewer shows
 	fade    <-chan time.Time // fires when the viewer should go away
@@ -104,6 +105,7 @@ func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
 
 func (a *app) resize() {
 	a.view.w, a.view.h = a.scr.Size()
+	a.layout()
 	a.ed.PageSize = max(1, a.view.rows()-1)
 	a.view.follow(a.ed)
 }
@@ -142,6 +144,9 @@ func (a *app) key(key, text string) {
 	}
 	a.hideKeys()
 	a.ed.Message = ""
+	if a.output != nil && a.prompt == nil && a.outputKey(key) {
+		return
+	}
 	defer func() { a.view.follow(a.ed) }()
 	if a.prompt != nil {
 		a.promptKey(key, text)
@@ -201,6 +206,16 @@ func (a *app) mouse(ev *tcell.EventMouse) {
 	case ev.Buttons() != tcell.ButtonNone:
 		a.hideKeys()
 	}
+	if a.output != nil && y >= a.view.rows() {
+		switch wheel {
+		case tcell.WheelUp:
+			a.scrollOutput(-3)
+			return
+		case tcell.WheelDown:
+			a.scrollOutput(3)
+			return
+		}
+	}
 	switch buttons := ev.Buttons(); {
 	case buttons&tcell.WheelUp != 0:
 		a.view.scroll(a.ed, -3)
@@ -230,21 +245,32 @@ func (a *app) do(fn func() error) error {
 }
 
 func (a *app) startMacro(name string) error {
-	if a.running != "" {
-		return fmt.Errorf("the macro %s is already running", a.running)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.running, a.stop = name, cancel
-	a.macros.Go(func() {
-		defer cancel()
+	return a.background(name, func(ctx context.Context) func() {
 		r := a.ed.RunMacro(ctx, name)
-		a.do(func() error {
-			a.running, a.stop = "", nil
+		return func() {
 			said := a.ed.Message // what the macro's own steps had to say
 			a.ed.Message = r.String()
 			if r.Err == nil && said != "" {
 				a.ed.Message += " | " + said
 			}
+		}
+	})
+}
+
+// background runs work outside the event loop, one at a time, and what it
+// returns back on the loop. Escape cancels ctx.
+func (a *app) background(name string, work func(ctx context.Context) (done func())) error {
+	if a.running != "" {
+		return fmt.Errorf("already running %s", a.running)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.running, a.stop = name, cancel
+	a.macros.Go(func() {
+		defer cancel()
+		done := work(ctx)
+		a.do(func() error {
+			a.running, a.stop = "", nil
+			done()
 			return nil
 		})
 	})
