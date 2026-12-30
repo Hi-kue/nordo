@@ -87,10 +87,13 @@ func DefaultKeymap() *Keymap {
 		"ctrl-f": "find",
 		"ctrl-n": "find_next",
 
+		"ctrl-l": "goto_line",
+
 		"ctrl-space": "show_keys",
 
 		"enter":     "newline",
 		"tab":       "tab",
+		"shift-tab": "unindent",
 		"backspace": "backspace",
 		"delete":    "delete",
 
@@ -104,6 +107,22 @@ func DefaultKeymap() *Keymap {
 		"pagedown":  "page_down",
 		"ctrl-home": "file_start",
 		"ctrl-end":  "file_end",
+
+		// Terminals differ in what they send for these; macOS ones send
+		// Option with an arrow as alt-b and alt-f.
+		"ctrl-left":        "word_left",
+		"ctrl-right":       "word_right",
+		"alt-left":         "word_left",
+		"alt-right":        "word_right",
+		"alt-b":            "word_left",
+		"alt-f":            "word_right",
+		"ctrl-shift-left":  "select_word_left",
+		"ctrl-shift-right": "select_word_right",
+		"alt-shift-left":   "select_word_left",
+		"alt-shift-right":  "select_word_right",
+		"alt-backspace":    "delete_word_left",
+		"alt-delete":       "delete_word_right",
+		"alt-d":            "delete_word_right",
 
 		"shift-left":  "select_left",
 		"shift-right": "select_right",

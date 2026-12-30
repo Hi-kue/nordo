@@ -71,7 +71,7 @@ func press(t *testing.T, ed *editor.Editor, key string) error {
 
 func TestLoadFullConfig(t *testing.T) {
 	ed := attach(t, files(t, `return {
-		options = { tabsize = 2, theme = "light", line_numbers = false, log_keep = "7d" },
+		options = { tabsize = 2, theme = "light", line_numbers = false, log_keep = "7d", autoindent = false, tabstospaces = true },
 		keys = {
 			["Ctrl-D"] = function() nordo.insert("from lua") end,
 			["alt-m"] = "twice",
@@ -80,7 +80,7 @@ func TestLoadFullConfig(t *testing.T) {
 		macros = { twice = { trace = "status", "duplicate_line", function() nordo.message("ok") end, "duplicate_line" } },
 		plugins = {},
 	}`))
-	eq(t, ed.Options, editor.Options{TabSize: 2, Theme: "light", LogKeep: "7d"})
+	eq(t, ed.Options, editor.Options{TabSize: 2, Theme: "light", LogKeep: "7d", TabsToSpaces: true})
 	eq(t, press(t, ed, "ctrl-d"), nil)
 	eq(t, ed.Buf.String(), "from lua")
 	eq(t, press(t, ed, "alt-m"), nil)
@@ -101,6 +101,7 @@ func TestBadConfigs(t *testing.T) {
 		`return { options = { tabsize = 2.5 } }`:                   "tabsize",
 		`return { options = { theme = "pink" } }`:                  "theme",
 		`return { options = { line_numbers = 1 } }`:                "line_numbers",
+		`return { options = { autoindent = "yes" } }`:              "autoindent",
 		`return { options = { log_keep = "bogus" } }`:              "log_keep",
 		`return { options = { tabsiz = 4 } }`:                      "tabsiz",
 		`return { keys = { ["ctrl-d"] = 5 } }`:                     "ctrl-d",

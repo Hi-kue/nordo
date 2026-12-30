@@ -57,7 +57,7 @@ with through `--as-tedit` and `--as-gui` flags before passing on the file or `.`
 
 | Section     | What it holds                                                 |
 | ----------- | ------------------------------------------------------------- |
-| `options`   | Settings such as tab size, theme and line numbers.            |
+| `options`   | Settings such as tab size, theme and auto-indent.             |
 | `keys`      | Key bindings. Each runs a command, a macro or a Lua function. |
 | `functions` | Hooks that run after you save, change text or quit.           |
 | `macros`    | Aliases that run a chain of steps under one name.             |
@@ -117,10 +117,16 @@ saves the file, then runs two shell commands.
 | Ctrl-Z / Ctrl-Y          | Undo / redo        | Ctrl-D | Duplicate Line   |
 | Ctrl-C / Ctrl-X / Ctrl-V | Copy / cut / paste | Ctrl-K | Cut Line         |
 | Ctrl-Space               | Show all keys      | Ctrl-E | Open Command Bar |
+| Tab / Shift-Tab          | Indent / unindent  | Ctrl-L | Go to Line       |
+| Alt-Left / Alt-Right     | Move by word       |        |                  |
 
 These follow micro's defaults, and you can change any of them in `keys`. To see every key and command while
 you edit, press Ctrl-Space: a box opens at the bottom right. The up and down arrows or the mouse wheel
 scroll it, and any other key closes it.
+
+Tab follows the file you're in: spaces if it's already indented with spaces, tabs if it uses tabs. For
+files with no indent yet, set `tabstospaces = true` in `options` to get spaces. New lines keep the indent
+of the line above unless you set `autoindent = false`.
 
 ## Built With
 

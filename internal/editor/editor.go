@@ -23,10 +23,12 @@ var Events = []string{"save", "change", "quit"}
 
 // Options are the settings from the config's options section.
 type Options struct {
-	TabSize     int
-	LineNumbers bool
-	Theme       string
-	LogKeep     string
+	TabSize      int
+	TabsToSpaces bool // for files with no indent of their own yet
+	AutoIndent   bool
+	LineNumbers  bool
+	Theme        string
+	LogKeep      string
 }
 
 // Command does one thing to the editor. An error is shown to the user.
@@ -66,7 +68,7 @@ type Editor struct {
 // New returns an editor for buf with the default keys and options.
 func New(buf *buffer.Buffer) *Editor {
 	e := &Editor{
-		Options:  Options{TabSize: 4, LineNumbers: true, Theme: "dark", LogKeep: "1d"},
+		Options:  Options{TabSize: 4, AutoIndent: true, LineNumbers: true, Theme: "dark", LogKeep: "1d"},
 		Keys:     DefaultKeymap(),
 		PageSize: 20,
 		LogDir:   DefaultLogDir(),

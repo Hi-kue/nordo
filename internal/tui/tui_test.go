@@ -321,11 +321,11 @@ func TestCtrlSpaceShowsTheKeys(t *testing.T) {
 
 	s.keys("c") // closes it and still types
 	s.see(0, "a b c")
-	eq(t, shown(), false)
+	s.wait("closed", func() bool { return !shown() })
 	s.keys(" ", ctrlE, "show_keys", enter)
 	s.wait("the box, from the top", func() bool { return strings.Contains(s.screen(), "CTRL+A:") })
 	s.keys(esc)
-	eq(t, shown(), false)
+	s.wait("closed", func() bool { return !shown() })
 	s.keys(ctrlS)
 	s.file("a b c ")
 	s.keys(ctrlQ)
@@ -351,6 +351,21 @@ func TestKeyBoxIsSmallAndFitsAnyScreen(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestGoToLineAndIndentKeys(t *testing.T) {
+	s := start(t, "one\n\ttwo\nthree")
+	s.keys("\x0c")
+	s.see(9, "Go to line:")
+	s.keys("2", enter, "\x1b[F", enter, "x")
+	s.see(2, "3     x")
+	s.keys(ctrlE, "goto 4", enter)
+	s.see(9, "Ln 4, Col 1")
+	s.keys("\t", "\x1b[Z")      // Tab, then Shift-Tab
+	s.keys("\x1bf", "!", ctrlS) // how macOS terminals send Option-Right
+	s.file("one\n\ttwo\n\tx\nthree!")
+	s.keys(ctrlQ)
+	s.exits()
 }
 
 func TestTinyAndResizedScreens(t *testing.T) {

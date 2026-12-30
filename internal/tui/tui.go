@@ -56,6 +56,7 @@ func run(scr tcell.Screen, ed *editor.Editor) error {
 	ed.Register("command_bar", func(*editor.Editor) error { a.askCommand(); return nil })
 	ed.Register("open", func(*editor.Editor) error { a.askOpen(); return nil })
 	ed.Register("find", func(*editor.Editor) error { a.askFind(); return nil })
+	ed.Register("goto_line", func(*editor.Editor) error { a.askGoTo(); return nil })
 	ed.Register("show_keys", func(*editor.Editor) error { a.showKeys = true; return nil })
 	defer func() {
 		close(a.closed)

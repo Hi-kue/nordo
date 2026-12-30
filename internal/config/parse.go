@@ -73,12 +73,15 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 				return fmt.Errorf(`options.theme must be "dark" or "light"`)
 			}
 			return set(func(o *editor.Options) { o.Theme = v.String() })
-		case "line_numbers":
+		case "line_numbers", "autoindent", "tabstospaces":
 			on, ok := v.(lua.LBool)
 			if !ok {
-				return fmt.Errorf("options.line_numbers must be true or false")
+				return fmt.Errorf("options.%s must be true or false", name)
 			}
-			return set(func(o *editor.Options) { o.LineNumbers = bool(on) })
+			return set(func(o *editor.Options) {
+				field := map[string]*bool{"line_numbers": &o.LineNumbers, "autoindent": &o.AutoIndent, "tabstospaces": &o.TabsToSpaces}[name]
+				*field = bool(on)
+			})
 		case "log_keep":
 			if _, _, err := editor.ParseKeep(v.String()); err != nil {
 				return fmt.Errorf("options.%w", err)

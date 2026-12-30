@@ -77,6 +77,14 @@ func (a *app) askFind() {
 	})
 }
 
+func (a *app) askGoTo() {
+	a.ask("Go to line:", "", func(place string) {
+		if place != "" {
+			a.report(a.ed.GoTo(place))
+		}
+	})
+}
+
 func (a *app) askOpen() {
 	a.ask("Open:", "", func(path string) { a.open(path) })
 }
@@ -94,6 +102,8 @@ func (a *app) askCommand() {
 			a.open(arg)
 		case name == "save" && arg != "":
 			a.saveAs(arg, nil)
+		case name == "goto" && arg != "":
+			a.report(a.ed.GoTo(arg))
 		default:
 			a.report(a.ed.Run(line)) // says that it's unknown
 		}
