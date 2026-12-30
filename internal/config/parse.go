@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/Hi-kue/nordo/internal/editor"
 	"github.com/Hi-kue/nordo/internal/luaapi"
+	"github.com/Hi-kue/nordo/internal/syntax"
 )
 
 // section is what one config or plugin table asks for. Only what the table
@@ -85,6 +87,17 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 				}[name]
 				*field = bool(on)
 			})
+		case "highlight":
+			on, err := parseHighlight(v)
+			if err != nil {
+				return err
+			}
+			return set(func(o *editor.Options) {
+				if o.Highlight == nil {
+					o.Highlight = map[string][]string{}
+				}
+				maps.Copy(o.Highlight, on)
+			})
 		case "log_keep":
 			if _, _, err := editor.ParseKeep(v.String()); err != nil {
 				return fmt.Errorf("options.%w", err)
@@ -92,6 +105,43 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 			return set(func(o *editor.Options) { o.LogKeep = v.String() })
 		}
 		return fmt.Errorf("unknown option %q", name)
+	})
+}
+
+// parseHighlight reads { go = true, lua = { "comments", "strings" } }.
+func parseHighlight(v lua.LValue) (map[string][]string, error) {
+	t, err := asTable("options.highlight", v)
+	if err != nil {
+		return nil, err
+	}
+	on := map[string][]string{}
+	return on, each(t, func(name string, v lua.LValue) error {
+		lang, ok := syntax.Language(name)
+		if !ok {
+			return fmt.Errorf("%q is not a known language, in options.highlight", name) // the name first, as the status bar is short
+		}
+		usage := fmt.Errorf("options.highlight.%s must be true, false or a list of: %s", name, strings.Join(syntax.Groups, ", "))
+		switch v := v.(type) {
+		case lua.LBool:
+			on[lang] = nil
+			if v {
+				on[lang] = syntax.Groups
+			}
+		case *lua.LTable:
+			var err error
+			v.ForEach(func(k, group lua.LValue) {
+				if _, listed := k.(lua.LNumber); !listed {
+					err = usage
+				} else if !slices.Contains(syntax.Groups, group.String()) {
+					err = fmt.Errorf("%q: %w", group.String(), usage)
+				}
+				on[lang] = append(on[lang], group.String())
+			})
+			return err
+		default:
+			return usage
+		}
+		return nil
 	})
 }
 

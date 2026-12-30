@@ -29,6 +29,7 @@ type Options struct {
 	LineNumbers  bool
 	KeyViewer    bool // show Ctrl and Alt shortcuts as they are pressed
 	Theme        string
+	Highlight    map[string][]string // groups to colour for each language, both named as in package syntax
 	LogKeep      string
 }
 

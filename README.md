@@ -107,6 +107,24 @@ saves the file, then runs two shell commands.
 - Logs are kept for one day. Set `log_keep` in `options` to a duration such as `"7d"`, or to `"forever"`.
 - Macros only come from your own config file, so a project you open can't run commands through them.
 
+### Syntax Highlighting
+
+Highlighting is off until you turn it on for a language:
+
+```lua
+options = {
+  highlight = {
+    go = true,                          -- colour everything
+    python = { "comments", "strings" }, -- or only these
+  },
+},
+```
+
+- The languages Nordo is built around are `go`, `lua`, `python`, `bash`, `zig` and `c`. The others that
+  MyGo knows, such as `rust` and `json`, work too. `bash` covers every kind of shell script.
+- You can list `keywords`, `types`, `functions`, `constants`, `numbers`, `strings` and `comments`.
+- Nordo tells the language from the file's name, or from its first line if that starts with `#!`.
+
 ## Default Keys
 
 | Key                      | Action             | Key    | Action           |
@@ -148,7 +166,7 @@ of the line above unless you set `autoindent = false`.
 | [Go](https://go.dev/)                            | 1.27           | The whole editor, with no C code (cgo). |
 | [gopher-lua](https://github.com/yuin/gopher-lua) | v1.1.2         | Running the Lua config and plugins.     |
 | [tcell](https://github.com/gdamore/tcell)        | v3.6.0         | The terminal editor.                    |
-| [MyGo](https://github.com/egoist/mygo)           | v1.0.0-beta.19 | The GUI editor.                         |
+| [MyGo](https://github.com/egoist/mygo)           | v1.0.0-beta.19 | Syntax highlighting, and the GUI editor. |
 
 MyGo is still in beta, so the GUI will follow its changes until it is stable.
 
@@ -172,6 +190,7 @@ internal/
   buffer/           The text itself, with undo and redo.
   editor/           Cursor, selection, commands, keys, search and macros.
   config/           Finds, loads and checks nordo.cfg.lua.
+  syntax/           Finds the parts of code to colour.
   luaapi/           The nordo.* functions available in Lua.
   tui/              The terminal editor.
   gui/              The GUI editor.

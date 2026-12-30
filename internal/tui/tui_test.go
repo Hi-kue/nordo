@@ -14,6 +14,7 @@ import (
 
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
+	"github.com/Hi-kue/nordo/internal/syntax"
 )
 
 // session is a real editor running on tcell's pretend terminal.
@@ -498,6 +499,41 @@ func TestReplacePrompts(t *testing.T) {
 	s.see(9, "replaced 2")
 	s.keys(ctrlS)
 	s.file(" 2 1 2 ")
+	s.keys(ctrlQ)
+	s.exits()
+}
+
+func TestHighlighting(t *testing.T) {
+	asGo := func(ed *editor.Editor) {
+		if err := ed.Buf.SaveAs(filepath.Join(t.TempDir(), "a.go"), true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	on := func(ed *editor.Editor) {
+		asGo(ed)
+		ed.Options.Highlight = map[string][]string{"Go": syntax.Groups}
+	}
+	colour := func(s *session, x, y int) int32 {
+		return s.term.GetCell(vt.Coord{X: vt.Col(x), Y: vt.Row(y)}).S.Fg().Hex()
+	}
+	th := themes["dark"]
+	plain, keyword, comment := th.text.GetForeground().Hex(), th.code["keywords"].Hex(), th.code["comments"].Hex()
+
+	s := start(t, "\treturn x\nreturn y", asGo) // off by default
+	s.see(1, "return y")
+	eq(t, colour(s, 5, 1), plain)
+	s.keys(ctrlQ)
+	s.exits()
+
+	s = start(t, "\treturn x\nreturn y", on)
+	s.wait("keywords", func() bool { return colour(s, 9, 0) == keyword && colour(s, 5, 1) == keyword })
+	eq(t, colour(s, 16, 0), plain) // x
+	s.keys("/*")                   // reaches the lines below
+	s.wait("comment", func() bool { return colour(s, 5, 1) == comment })
+	s.keys(ctrlZ)
+	s.wait("no comment", func() bool { return colour(s, 5, 1) == keyword })
+	s.keys(ctrlF, "return", enter) // marked text keeps its plain colour
+	s.wait("a match", func() bool { return s.matched(1) == 6 && colour(s, 5, 1) == plain })
 	s.keys(ctrlQ)
 	s.exits()
 }

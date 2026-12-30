@@ -13,12 +13,14 @@ import (
 	"github.com/gdamore/tcell/v3"
 
 	"github.com/Hi-kue/nordo/internal/editor"
+	"github.com/Hi-kue/nordo/internal/syntax"
 )
 
 type app struct {
 	ed     *editor.Editor
 	scr    tcell.Screen
 	view   view
+	syntax syntax.Highlighter
 	prompt *prompt
 
 	dragging bool

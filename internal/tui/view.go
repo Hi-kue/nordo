@@ -12,14 +12,22 @@ import (
 
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
+	"github.com/Hi-kue/nordo/internal/syntax"
 )
 
 // theme is the look of the terminal editor.
 type theme struct {
 	text, line, selected, match, gutter, gutterNow, status, prompt tcell.Style
+
+	code map[string]tcell.Color // for each of syntax.Groups
 }
 
-func newTheme(bg, fg, line, selected, match, muted, bar, accent int32) theme {
+// newTheme takes the code colours in the order of syntax.Groups.
+func newTheme(bg, fg, line, selected, match, muted, bar, accent int32, code ...int32) theme {
+	colours := map[string]tcell.Color{}
+	for i, c := range code {
+		colours[syntax.Groups[i]] = tcell.NewHexColor(c)
+	}
 	on := func(fg, bg int32) tcell.Style {
 		return tcell.StyleDefault.Foreground(tcell.NewHexColor(fg)).Background(tcell.NewHexColor(bg))
 	}
@@ -27,12 +35,15 @@ func newTheme(bg, fg, line, selected, match, muted, bar, accent int32) theme {
 		text: on(fg, bg), line: on(fg, line), selected: on(fg, selected), match: on(fg, match),
 		gutter: on(muted, bg), gutterNow: on(accent, line),
 		status: on(fg, bar), prompt: on(accent, bar),
+		code: colours,
 	}
 }
 
 var themes = map[string]theme{
-	"dark":  newTheme(0x1b1d23, 0xd7dae0, 0x23262e, 0x3b4a6b, 0x5c4b1f, 0x6b7280, 0x2c303a, 0x8ab4f8),
-	"light": newTheme(0xfafafa, 0x24292f, 0xf0f1f3, 0xbcd6fb, 0xffe08a, 0x7d8590, 0xe4e6ea, 0x0b57d0),
+	"dark": newTheme(0x1b1d23, 0xd7dae0, 0x23262e, 0x3b4a6b, 0x5c4b1f, 0x6b7280, 0x2c303a, 0x8ab4f8,
+		0xc792ea, 0x5ccfe6, 0x82aaff, 0xff8f80, 0xf5a767, 0xa5d680, 0x8a93a3),
+	"light": newTheme(0xfafafa, 0x24292f, 0xf0f1f3, 0xbcd6fb, 0xffe08a, 0x7d8590, 0xe4e6ea, 0x0b57d0,
+		0x8a2fb8, 0x0a6a7a, 0x1f55c4, 0xb3261e, 0x924900, 0x2c6e1f, 0x626a75),
 }
 
 // cell is one character as it is drawn.
@@ -144,6 +155,7 @@ func (a *app) draw() {
 	a.scr.HideCursor()
 	gutter := v.gutter(ed)
 	from, to, selecting := ed.Selection()
+	a.syntax.Use(ed.Buf, ed.Options.Highlight)
 
 	for y := 0; y < v.h-1 && v.top+y < ed.Buf.LineCount(); y++ {
 		n := v.top + y
@@ -157,6 +169,7 @@ func (a *app) draw() {
 		}
 		end := 0
 		matches := ed.Matches(ed.Buf.Line(n))
+		spans := a.syntax.Line(n)
 		styleAt := func(col int) tcell.Style {
 			p := buffer.Pos{Line: n, Col: col}
 			if selecting && !p.Less(from) && p.Less(to) {
@@ -167,6 +180,12 @@ func (a *app) draw() {
 			}
 			if len(matches) > 0 && matches[0][0] <= col {
 				return th.match
+			}
+			for len(spans) > 0 && spans[0].End <= col {
+				spans = spans[1:]
+			}
+			if len(spans) > 0 && spans[0].Group != "" {
+				return text.Foreground(th.code[spans[0].Group])
 			}
 			return text
 		}

@@ -1,12 +1,14 @@
 package tui
 
 import (
+	"math"
 	"testing"
 
 	"github.com/gdamore/tcell/v3"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
+	"github.com/Hi-kue/nordo/internal/syntax"
 )
 
 func eq[T comparable](t *testing.T, got, want T) {
@@ -117,6 +119,38 @@ func TestThemesStayReadableIn256Colours(t *testing.T) {
 				t.Errorf("%s: %s and %s look the same", name, what, other)
 			}
 			seen[c] = what
+		}
+	}
+}
+
+// contrast is how far apart two colours are, from 1 to 21. Small text needs
+// 4.5 to be easy to read.
+func contrast(a, b tcell.Color) float64 {
+	light := func(c tcell.Color) float64 {
+		sum, weights := 0.0, []float64{0.2126, 0.7152, 0.0722}
+		r, g, b := c.RGB()
+		for i, v := range []int32{r, g, b} {
+			sum += weights[i] * math.Pow((float64(v)/255+0.055)/1.055, 2.4)
+		}
+		return sum
+	}
+	x, y := light(a), light(b)
+	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+}
+
+func TestCodeColoursAreReadable(t *testing.T) {
+	for name, th := range themes {
+		for _, group := range syntax.Groups {
+			c, ok := th.code[group]
+			if !ok {
+				t.Errorf("%s has no colour for %s", name, group)
+				continue
+			}
+			for _, bg := range []tcell.Style{th.text, th.line} {
+				if got := contrast(c, bg.GetBackground()); got < 4.5 {
+					t.Errorf("%s: %s has a contrast of only %.1f", name, group, got)
+				}
+			}
 		}
 	}
 }

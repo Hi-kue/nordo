@@ -3,11 +3,13 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
+	"github.com/Hi-kue/nordo/internal/syntax"
 )
 
 func eq[T comparable](t *testing.T, got, want T) {
@@ -71,7 +73,8 @@ func press(t *testing.T, ed *editor.Editor, key string) error {
 
 func TestLoadFullConfig(t *testing.T) {
 	ed := attach(t, files(t, `return {
-		options = { tabsize = 2, theme = "light", line_numbers = false, log_keep = "7d", autoindent = false, tabstospaces = true, key_viewer = false },
+		options = { tabsize = 2, theme = "light", line_numbers = false, log_keep = "7d", autoindent = false, tabstospaces = true, key_viewer = false,
+			highlight = { go = true, bash = { "comments", "strings" }, lua = false } },
 		keys = {
 			["Ctrl-D"] = function() nordo.insert("from lua") end,
 			["alt-m"] = "twice",
@@ -80,7 +83,12 @@ func TestLoadFullConfig(t *testing.T) {
 		macros = { twice = { trace = "status", "duplicate_line", function() nordo.message("ok") end, "duplicate_line" } },
 		plugins = {},
 	}`))
-	eq(t, ed.Options, editor.Options{TabSize: 2, Theme: "light", LogKeep: "7d", TabsToSpaces: true})
+	want := editor.Options{TabSize: 2, Theme: "light", LogKeep: "7d", TabsToSpaces: true, Highlight: map[string][]string{
+		"Go": syntax.Groups, "Shell": {"comments", "strings"}, "Lua": nil,
+	}}
+	if !reflect.DeepEqual(ed.Options, want) {
+		t.Fatalf("got %#v, want %#v", ed.Options, want)
+	}
 	eq(t, press(t, ed, "ctrl-d"), nil)
 	eq(t, ed.Buf.String(), "from lua")
 	eq(t, press(t, ed, "alt-m"), nil)
@@ -96,31 +104,37 @@ func TestBadConfigs(t *testing.T) {
 		`return 5`:                "table",
 		``:                        "table",
 		`return { options = 5 }`:  "options",
-		`return { options = { tabsize = "four" } }`:                "tabsize",
-		`return { options = { tabsize = 0 } }`:                     "tabsize",
-		`return { options = { tabsize = 2.5 } }`:                   "tabsize",
-		`return { options = { theme = "pink" } }`:                  "theme",
-		`return { options = { line_numbers = 1 } }`:                "line_numbers",
-		`return { options = { key_viewer = 1 } }`:                  "key_viewer",
-		`return { options = { autoindent = "yes" } }`:              "autoindent",
-		`return { options = { log_keep = "bogus" } }`:              "log_keep",
-		`return { options = { tabsiz = 4 } }`:                      "tabsiz",
-		`return { keys = { ["ctrl-d"] = 5 } }`:                     "ctrl-d",
-		`return { keys = { ["banana-d"] = "save" } }`:              "banana-d",
-		`return { keys = { ["ctrl-d"]="save", ["Ctrl-D"]="cut" }}`: "twice",
-		`return { functions = { save = function() end } }`:         "save",
-		`return { functions = { on = { sav = function() end } } }`: "sav",
-		`return { functions = { on = { save = "x" } } }`:           "save",
-		`return { macros = { a = { 5 } } }`:                        "step 1",
-		`return { macros = { a = { "" } } }`:                       "step 1",
-		`return { macros = { a = { "$ " } } }`:                     "step 1",
-		`return { macros = { a = {} } }`:                           "no steps",
-		`return { macros = { a = "save" } }`:                       "a",
-		`return { macros = { a = { trace = "banana", "save" } } }`: "banana",
-		`return { macros = { a = { tracee = "logs", "save" } } }`:  "tracee",
-		`return { plugins = { "x" } }`:                             "plugins",
-		`return { plugins = { { enabled = true } } }`:              "dir",
-		`return { plugins = { { dir = "x", enable = true } } }`:    "enable",
+		`return { options = { tabsize = "four" } }`:                  "tabsize",
+		`return { options = { tabsize = 0 } }`:                       "tabsize",
+		`return { options = { tabsize = 2.5 } }`:                     "tabsize",
+		`return { options = { theme = "pink" } }`:                    "theme",
+		`return { options = { line_numbers = 1 } }`:                  "line_numbers",
+		`return { options = { key_viewer = 1 } }`:                    "key_viewer",
+		`return { options = { highlight = true } }`:                  "highlight",
+		`return { options = { highlight = { "go" } } }`:              "name",
+		`return { options = { highlight = { klingon = true } } }`:    "klingon",
+		`return { options = { highlight = { go = "yes" } } }`:        "highlight.go",
+		`return { options = { highlight = { go = { "vowels" } } } }`: "vowels",
+		`return { options = { highlight = { go = { x = true } } } }`: "highlight.go",
+		`return { options = { autoindent = "yes" } }`:                "autoindent",
+		`return { options = { log_keep = "bogus" } }`:                "log_keep",
+		`return { options = { tabsiz = 4 } }`:                        "tabsiz",
+		`return { keys = { ["ctrl-d"] = 5 } }`:                       "ctrl-d",
+		`return { keys = { ["banana-d"] = "save" } }`:                "banana-d",
+		`return { keys = { ["ctrl-d"]="save", ["Ctrl-D"]="cut" }}`:   "twice",
+		`return { functions = { save = function() end } }`:           "save",
+		`return { functions = { on = { sav = function() end } } }`:   "sav",
+		`return { functions = { on = { save = "x" } } }`:             "save",
+		`return { macros = { a = { 5 } } }`:                          "step 1",
+		`return { macros = { a = { "" } } }`:                         "step 1",
+		`return { macros = { a = { "$ " } } }`:                       "step 1",
+		`return { macros = { a = {} } }`:                             "no steps",
+		`return { macros = { a = "save" } }`:                         "a",
+		`return { macros = { a = { trace = "banana", "save" } } }`:   "banana",
+		`return { macros = { a = { tracee = "logs", "save" } } }`:    "tracee",
+		`return { plugins = { "x" } }`:                               "plugins",
+		`return { plugins = { { enabled = true } } }`:                "dir",
+		`return { plugins = { { dir = "x", enable = true } } }`:      "enable",
 		"return {\n\n":           "nordo.cfg.lua",
 		"local x = nil\nx.y = 1": "nordo.cfg.lua:2",
 	} {
@@ -151,16 +165,17 @@ func TestDefaultConfigIsValid(t *testing.T) {
 	}
 	eq(t, ed.Known("clean-up"), true)
 	eq(t, ed.Options.LogKeep, "1d")
+	eq(t, len(ed.Options.Highlight), 0) // off until asked for
 }
 
 func TestPluginMerge(t *testing.T) {
 	ed := attach(t, files(t, `return {
-		options = { tabsize = 2 },
+		options = { tabsize = 2, highlight = { go = true } },
 		keys = { ["ctrl-t"] = function() nordo.message("main") end },
 		macros = { m = { "save" } },
 		plugins = { { dir = "plug" }, { dir = "off", enabled = false } },
 	}`, "plug/init.lua", `return {
-		options = { tabsize = 8, theme = "light" },
+		options = { tabsize = 8, theme = "light", highlight = { go = false, zig = true } },
 		keys = {
 			["Ctrl-T"] = function() nordo.message("plugin") end,
 			["ctrl-u"] = function() nordo.message("plugin") end,
@@ -169,6 +184,8 @@ func TestPluginMerge(t *testing.T) {
 	}`, "off/init.lua", `error("must not run")`))
 	eq(t, ed.Options.TabSize, 2)
 	eq(t, ed.Options.Theme, "light")
+	eq(t, len(ed.Options.Highlight["Go"]), len(syntax.Groups))
+	eq(t, len(ed.Options.Highlight["Zig"]), len(syntax.Groups))
 	press(t, ed, "ctrl-t")
 	eq(t, ed.Message, "main")
 	press(t, ed, "ctrl-u")

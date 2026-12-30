@@ -32,6 +32,7 @@ type Buffer struct {
 	depth      int      // how many Group calls we are inside
 	saved      int      // len(undo) at the last save, or -1 if out of reach
 	rev        int
+	changed    int // first line changed since TakeChanged
 
 	path string
 	disk stamp
@@ -76,6 +77,14 @@ func (b *Buffer) Modified() bool { return b.saved != len(b.undo) }
 
 // Rev changes every time the text does.
 func (b *Buffer) Rev() int { return b.rev }
+
+// TakeChanged returns the first line that changed since the last call. Lines
+// before it are the same as they were.
+func (b *Buffer) TakeChanged() int {
+	first := b.changed
+	b.changed = len(b.lines)
+	return first
+}
 
 // Clamp moves p to the nearest place that exists.
 func (b *Buffer) Clamp(p Pos) Pos {
@@ -195,6 +204,7 @@ func (b *Buffer) record(e edit) {
 // replace swaps the text between two valid positions, without recording it.
 func (b *Buffer) replace(from, to Pos, text string) Pos {
 	b.rev++
+	b.changed = min(b.changed, from.Line)
 	first, last := b.lines[from.Line], b.lines[to.Line]
 	text = first[:ByteCol(first, from.Col)] + text + last[ByteCol(last, to.Col):]
 	end := endOf(Pos{from.Line, 0}, text)
