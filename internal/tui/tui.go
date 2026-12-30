@@ -1,0 +1,218 @@
+// Package tui is the terminal editor. It turns keys and mouse clicks into
+// editor commands, and draws the result.
+package tui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/gdamore/tcell/v3"
+
+	"github.com/Hi-kue/nordo/internal/editor"
+)
+
+type app struct {
+	ed     *editor.Editor
+	scr    tcell.Screen
+	view   view
+	prompt *prompt
+
+	dragging bool
+	pasting  bool
+	pasted   strings.Builder
+	copied   string // what the system clipboard was last given
+
+	// Macros run on their own goroutine. Anything of theirs that touches the
+	// editor comes back to the event loop through calls.
+	calls   chan func()
+	closed  chan struct{}
+	macros  sync.WaitGroup
+	running string
+	stop    context.CancelFunc
+}
+
+// Run opens the terminal editor and returns when the user quits.
+func Run(ed *editor.Editor) error {
+	scr, err := tcell.NewScreen()
+	if err != nil {
+		return err
+	}
+	if err := scr.Init(); err != nil {
+		return err
+	}
+	defer scr.Fini() // also after a panic, so the terminal stays usable
+	return run(scr, ed)
+}
+
+func run(scr tcell.Screen, ed *editor.Editor) error {
+	a := &app{ed: ed, scr: scr, calls: make(chan func()), closed: make(chan struct{})}
+	ed.Do, ed.StartMacro = a.do, a.startMacro
+	ed.Register("command_bar", func(*editor.Editor) error { a.askCommand(); return nil })
+	ed.Register("open", func(*editor.Editor) error { a.askOpen(); return nil })
+	ed.Register("find", func(*editor.Editor) error { a.askFind(); return nil })
+	defer func() {
+		close(a.closed)
+		if a.stop != nil {
+			a.stop()
+		}
+		a.macros.Wait()
+	}()
+
+	scr.EnableMouse(tcell.MouseButtonEvents | tcell.MouseDragEvents)
+	scr.EnablePaste()
+	a.copied = ed.Clipboard
+	a.resize()
+	for !ed.WantQuit {
+		a.draw()
+		select {
+		case ev, ok := <-scr.EventQ():
+			if !ok {
+				return errors.New("the terminal closed")
+			}
+			if ev, ok := ev.(*tcell.EventError); ok {
+				return ev
+			}
+			a.handle(ev)
+		case fn := <-a.calls:
+			fn()
+			a.view.follow(ed)
+		}
+	}
+	return nil
+}
+
+func (a *app) resize() {
+	a.view.w, a.view.h = a.scr.Size()
+	a.ed.PageSize = max(1, a.view.rows()-1)
+	a.view.follow(a.ed)
+}
+
+func (a *app) handle(ev tcell.Event) {
+	switch ev := ev.(type) {
+	case *tcell.EventResize:
+		a.scr.Sync()
+		a.resize()
+	case *tcell.EventMouse:
+		a.mouse(ev)
+	case *tcell.EventPaste:
+		a.pasting = ev.Start()
+		if ev.End() {
+			a.endPaste()
+		}
+	case *tcell.EventKey:
+		if !ev.Pressed() {
+			return
+		}
+		key, text := translateKey(ev)
+		if a.pasting {
+			a.addPaste(key, text)
+			return
+		}
+		a.key(key, text)
+	}
+	if a.ed.Clipboard != a.copied {
+		a.copied = a.ed.Clipboard
+		a.scr.SetClipboard([]byte(a.copied))
+	}
+}
+
+func (a *app) key(key, text string) {
+	a.ed.Message = ""
+	defer func() { a.view.follow(a.ed) }()
+	if a.prompt != nil {
+		a.promptKey(key, text)
+		return
+	}
+	if key == "escape" && a.stop != nil {
+		a.stop()
+		return
+	}
+	bound, err := a.ed.Press(key)
+	a.report(err)
+	switch {
+	case bound:
+	case key == "escape":
+		a.ed.MoveTo(a.ed.Cursor, false) // drops the selection
+	case text != "":
+		a.ed.TypeText(text)
+	}
+}
+
+// Terminals send pasted text as key presses between two markers.
+func (a *app) addPaste(key, text string) {
+	switch key {
+	case "enter":
+		text = "\r"
+	case "ctrl-j":
+		text = "\n"
+	case "tab":
+		text = "\t"
+	}
+	a.pasted.WriteString(text)
+}
+
+func (a *app) endPaste() {
+	text := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(a.pasted.String())
+	a.pasted.Reset()
+	if a.prompt != nil {
+		a.promptText(text)
+		return
+	}
+	a.ed.Paste(text)
+	a.view.follow(a.ed)
+}
+
+func (a *app) mouse(ev *tcell.EventMouse) {
+	x, y := ev.Position()
+	switch buttons := ev.Buttons(); {
+	case buttons&tcell.WheelUp != 0:
+		a.view.scroll(a.ed, -3)
+	case buttons&tcell.WheelDown != 0:
+		a.view.scroll(a.ed, 3)
+	case buttons&tcell.ButtonPrimary == 0:
+		a.dragging = false
+	case a.prompt != nil, !a.dragging && y >= a.view.rows():
+	default:
+		a.ed.MoveTo(a.view.posAt(a.ed, x, y), a.dragging || ev.Modifiers()&tcell.ModShift != 0)
+		a.dragging = true
+		a.view.follow(a.ed)
+	}
+}
+
+var errClosed = errors.New("Nordo is closing")
+
+// do runs fn on the event loop and waits for it.
+func (a *app) do(fn func() error) error {
+	res := make(chan error, 1)
+	select {
+	case a.calls <- func() { res <- fn() }:
+		return <-res
+	case <-a.closed:
+		return errClosed
+	}
+}
+
+func (a *app) startMacro(name string) error {
+	if a.running != "" {
+		return fmt.Errorf("the macro %s is already running", a.running)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.running, a.stop = name, cancel
+	a.macros.Go(func() {
+		defer cancel()
+		r := a.ed.RunMacro(ctx, name)
+		a.do(func() error {
+			a.running, a.stop = "", nil
+			said := a.ed.Message // what the macro's own steps had to say
+			a.ed.Message = r.String()
+			if r.Err == nil && said != "" {
+				a.ed.Message += " | " + said
+			}
+			return nil
+		})
+	})
+	return nil
+}

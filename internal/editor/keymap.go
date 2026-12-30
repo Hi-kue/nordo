@@ -1,0 +1,116 @@
+package editor
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+// Binding is what a key runs: a command or macro name, or a function.
+type Binding struct {
+	Command string
+	Fn      func() error
+}
+
+// Keymap maps key names such as "ctrl-d" to bindings.
+type Keymap struct{ bindings map[string]Binding }
+
+var modifiers = []string{"ctrl", "alt", "shift"}
+
+var namedKeys = strings.Fields(`left right up down home end pageup pagedown
+	enter tab backspace delete insert escape space
+	f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12`)
+
+// ParseKey checks a key name and returns its one true spelling: lowercase,
+// with the modifiers in the order ctrl, alt, shift.
+func ParseKey(s string) (string, error) {
+	rest := strings.ToLower(s)
+	var has [3]bool
+	for again := true; again; {
+		again = false
+		for i, m := range modifiers {
+			if after, ok := strings.CutPrefix(rest, m+"-"); ok && !has[i] {
+				rest, has[i], again = after, true, true
+			}
+		}
+	}
+	if utf8.RuneCountInString(rest) != 1 && !slices.Contains(namedKeys, rest) {
+		return "", fmt.Errorf("%q is not a key; write keys like \"ctrl-d\" or \"alt-shift-left\"", s)
+	}
+	return KeyName(has[0], has[1], has[2], rest), nil
+}
+
+// KeyName joins modifiers and a base key in the canonical order.
+func KeyName(ctrl, alt, shift bool, base string) string {
+	name := ""
+	for i, on := range []bool{ctrl, alt, shift} {
+		if on {
+			name += modifiers[i] + "-"
+		}
+	}
+	return name + base
+}
+
+// Bind sets what a key runs, replacing anything it ran before.
+func (m *Keymap) Bind(key string, b Binding) error {
+	key, err := ParseKey(key)
+	if err != nil {
+		return err
+	}
+	m.bindings[key] = b
+	return nil
+}
+
+// Lookup finds the binding for a canonical key name.
+func (m *Keymap) Lookup(key string) (Binding, bool) {
+	b, ok := m.bindings[key]
+	return b, ok
+}
+
+// DefaultKeymap returns the keys Nordo starts with, which follow micro's.
+func DefaultKeymap() *Keymap {
+	m := &Keymap{bindings: map[string]Binding{}}
+	for key, command := range map[string]string{
+		"ctrl-s": "save",
+		"ctrl-q": "quit",
+		"ctrl-o": "open",
+		"ctrl-e": "command_bar",
+		"ctrl-z": "undo",
+		"ctrl-y": "redo",
+		"ctrl-c": "copy",
+		"ctrl-x": "cut",
+		"ctrl-v": "paste",
+		"ctrl-a": "select_all",
+		"ctrl-d": "duplicate_line",
+		"ctrl-k": "cut_line",
+		"ctrl-f": "find",
+		"ctrl-n": "find_next",
+
+		"enter":     "newline",
+		"tab":       "tab",
+		"backspace": "backspace",
+		"delete":    "delete",
+
+		"left":      "cursor_left",
+		"right":     "cursor_right",
+		"up":        "cursor_up",
+		"down":      "cursor_down",
+		"home":      "line_start",
+		"end":       "line_end",
+		"pageup":    "page_up",
+		"pagedown":  "page_down",
+		"ctrl-home": "file_start",
+		"ctrl-end":  "file_end",
+
+		"shift-left":  "select_left",
+		"shift-right": "select_right",
+		"shift-up":    "select_up",
+		"shift-down":  "select_down",
+		"shift-home":  "select_line_start",
+		"shift-end":   "select_line_end",
+	} {
+		m.bindings[key] = Binding{Command: command}
+	}
+	return m
+}
