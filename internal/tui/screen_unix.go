@@ -9,5 +9,5 @@ func newScreen() (tcell.Screen, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tcell.NewTerminfoScreenFromTty(&keyTty{Tty: tty})
+	return tcell.NewTerminfoScreenFromTty(&KeyTty{Tty: tty})
 }

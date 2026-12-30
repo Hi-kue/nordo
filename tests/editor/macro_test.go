@@ -1,4 +1,4 @@
-package editor
+package editor_test
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	. "github.com/Hi-kue/nordo/internal/editor"
 )
 
 var bg = context.Background()
@@ -155,11 +157,11 @@ func TestCancelStopsHungStep(t *testing.T) {
 }
 
 func TestLongLineIsNotKeptInMemory(t *testing.T) {
-	var w lastLine
+	var w LastLine
 	for range 100 {
 		w.Write([]byte(strings.Repeat("x", 1000)))
 	}
-	if n := len(w.String()); n > maxLastLine {
+	if n := len(w.String()); n > MaxLastLine {
 		t.Fatalf("kept %d bytes", n)
 	}
 }

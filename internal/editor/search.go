@@ -91,7 +91,7 @@ func (e *Editor) Find(next bool) error {
 	if !ok {
 		return fmt.Errorf("%q not found", e.Query)
 	}
-	e.selectRange(from, to)
+	e.SelectRange(from, to)
 
 	nth, total := 0, 0
 	for n := range e.Buf.LineCount() {
@@ -145,7 +145,7 @@ func (r *Replacer) next(p buffer.Pos) bool {
 		r.e.MoveTo(r.e.Cursor, false)
 		return false
 	}
-	r.e.selectRange(from, to)
+	r.e.SelectRange(from, to)
 	return true
 }
 

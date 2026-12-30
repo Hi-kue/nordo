@@ -154,7 +154,7 @@ func (e *Editor) RunMacro(ctx context.Context, name string) Result {
 		case ctx.Err() != nil:
 			err = ctx.Err()
 		case s.Shell != "":
-			var last lastLine
+			var last LastLine
 			err = RunShell(ctx, s.Shell, io.MultiWriter(log, &last))
 			r.LastLine = last.String()
 		case s.Fn != nil:
@@ -188,12 +188,12 @@ func RunShell(ctx context.Context, command string, out io.Writer) error {
 	return err
 }
 
-const maxLastLine = 500
+const MaxLastLine = 500
 
-// lastLine remembers only the last line written to it that isn't blank.
-type lastLine struct{ line, partial []byte }
+// LastLine remembers only the last line written to it that isn't blank.
+type LastLine struct{ line, partial []byte }
 
-func (w *lastLine) Write(p []byte) (int, error) {
+func (w *LastLine) Write(p []byte) (int, error) {
 	n := len(p)
 	for {
 		i := bytes.IndexByte(p, '\n')
@@ -209,11 +209,11 @@ func (w *lastLine) Write(p []byte) (int, error) {
 	}
 }
 
-func (w *lastLine) add(p []byte) {
-	w.partial = append(w.partial, p[:min(len(p), maxLastLine-len(w.partial))]...)
+func (w *LastLine) add(p []byte) {
+	w.partial = append(w.partial, p[:min(len(p), MaxLastLine-len(w.partial))]...)
 }
 
-func (w *lastLine) String() string {
+func (w *LastLine) String() string {
 	line := w.line
 	if len(bytes.TrimSpace(w.partial)) > 0 {
 		line = w.partial

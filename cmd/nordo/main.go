@@ -7,20 +7,21 @@ import (
 	"time"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
+	"github.com/Hi-kue/nordo/internal/cli"
 	"github.com/Hi-kue/nordo/internal/config"
 	"github.com/Hi-kue/nordo/internal/editor"
 	"github.com/Hi-kue/nordo/internal/tui"
 )
 
 func main() {
-	mode, file, err := parseArgs(os.Args[1:])
+	mode, file, err := cli.ParseArgs(os.Args[1:])
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "nordo: %v\n\n%s", err, usage)
+		fmt.Fprintf(os.Stderr, "nordo: %v\n\n%s", err, cli.Usage)
 		os.Exit(2)
 	}
 	switch mode {
 	case "help":
-		fmt.Print(usage)
+		fmt.Print(cli.Usage)
 		return
 	case "gui":
 		fmt.Fprintln(os.Stderr, "GUI mode is not built yet (phase 2)")
@@ -33,6 +34,12 @@ func main() {
 }
 
 func edit(file string) error {
+	if info, err := os.Stat(file); err == nil && info.IsDir() { // a project
+		if err := os.Chdir(file); err != nil {
+			return err
+		}
+		file = ""
+	}
 	buf := buffer.New("")
 	if file != "" {
 		var err error

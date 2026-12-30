@@ -1,4 +1,4 @@
-package editor
+package editor_test
 
 import (
 	"path/filepath"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
+	. "github.com/Hi-kue/nordo/internal/editor"
 )
 
 func edFile(t *testing.T, name, text string) *Editor {

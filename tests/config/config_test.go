@@ -1,15 +1,21 @@
-package config
+package config_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Hi-kue/nordo/defaults"
 	"github.com/Hi-kue/nordo/internal/buffer"
+	. "github.com/Hi-kue/nordo/internal/config"
 	"github.com/Hi-kue/nordo/internal/editor"
 	"github.com/Hi-kue/nordo/internal/syntax"
+	"github.com/Hi-kue/nordo/internal/tui"
 )
 
 func eq[T comparable](t *testing.T, got, want T) {
@@ -74,7 +80,7 @@ func press(t *testing.T, ed *editor.Editor, key string) error {
 func TestLoadFullConfig(t *testing.T) {
 	ed := attach(t, files(t, `return {
 		options = { tabsize = 2, theme = "light", line_numbers = false, log_keep = "7d", autoindent = false, tabstospaces = true, key_viewer = false,
-			softwrap = true, recovery = false, remember_place = false, colors = { background = "#0A0b0c", strings = "#ffffff" },
+			softwrap = true, recovery = false, dashboard = false, remember_place = false, colors = { background = "#0A0b0c", strings = "#ffffff" },
 			highlight = { go = true, bash = { "comments", "strings" }, lua = false } },
 		keys = {
 			["Ctrl-D"] = function() nordo.insert("from lua") end,
@@ -166,14 +172,54 @@ func TestMissingFileUsesDefaultsSilently(t *testing.T) {
 	attach(t, filepath.Join(t.TempDir(), "none.lua"))
 }
 
-func TestDefaultConfigIsValid(t *testing.T) {
+// The file that ships must show every option, at the value it has anyway.
+func TestDefaultConfigShowsEveryOption(t *testing.T) {
 	ed := editor.New(buffer.New(""))
+	want := ed.Options
 	if err := Default().Attach(ed); err != nil {
 		t.Fatal(err)
 	}
-	eq(t, ed.Known("clean-up"), true)
-	eq(t, ed.Options.LogKeep, "1d")
-	eq(t, len(ed.Options.Highlight), 0) // off until asked for
+	for lang, groups := range ed.Options.Highlight {
+		eq(t, len(groups), 0) // off until asked for
+		eq(t, lang != "", true)
+	}
+	eq(t, len(ed.Options.Highlight), 6)
+	eq(t, len(ed.Options.Colors), 0)
+	ed.Options.Highlight, ed.Options.Colors = nil, nil
+	if !reflect.DeepEqual(ed.Options, want) {
+		t.Fatalf("got %#v, want %#v", ed.Options, want)
+	}
+	for _, name := range append(slices.Clone(OptionNames), "keys", "functions", "macros", "plugins") {
+		if !strings.Contains(defaults.Config, "\t"+name+" = ") {
+			t.Errorf("%s is missing", name)
+		}
+	}
+	for _, name := range editor.ColorNames {
+		value, _, _ := strings.Cut(defaults.Config[strings.Index(defaults.Config, "-- "+name+" = ")+1:], ",")
+		if want := fmt.Sprintf(`"#%06x"`, tui.Palettes["dark"][name]); !strings.HasSuffix(value, want) {
+			t.Errorf("%s should be %s", name, want)
+		}
+	}
+}
+
+func TestEveryExampleInTheDefaultConfigWorks(t *testing.T) {
+	src := regexp.MustCompile(`(?m)^(\t+)-- (\t*(\w+ = "#|\["|save = |"|trace = |\}|\{ dir))`).ReplaceAllString(defaults.Config, "$1$2")
+	path := files(t, strings.Replace(src, "~/nordo/plugins/example", "example", 1), "example/init.lua", "return {}")
+	ed := attach(t, path)
+	eq(t, ed.IsMacro("clean-up"), true)
+	eq(t, len(ed.Options.Colors), len(editor.ColorNames))
+	eq(t, press(t, ed, "ctrl-p"), nil)
+	eq(t, ed.Message, "hello")
+}
+
+func TestCreateConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a", "b", "nordo.cfg.lua")
+	eq(t, Create(path), nil)
+	attach(t, path)
+	os.WriteFile(path, []byte("mine"), 0o644)
+	eq(t, Create(path), nil) // never over the user's own
+	b, _ := os.ReadFile(path)
+	eq(t, string(b), "mine")
 }
 
 func TestPluginMerge(t *testing.T) {

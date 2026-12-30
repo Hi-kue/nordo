@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"math"
@@ -9,6 +9,7 @@ import (
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
 	"github.com/Hi-kue/nordo/internal/syntax"
+	. "github.com/Hi-kue/nordo/internal/tui"
 )
 
 func eq[T comparable](t *testing.T, got, want T) {
@@ -36,7 +37,7 @@ func TestTranslateKey(t *testing.T) {
 		{tcell.NewEventKey(tcell.KeyRune, "🇨🇦", 0), "🇨🇦", "🇨🇦"},
 		{tcell.NewEventKey(tcell.KeyRune, " ", 0), "space", " "},
 	} {
-		key, text := translateKey(c.ev)
+		key, text := TranslateKey(c.ev)
 		if key != c.key || text != c.text {
 			t.Fatalf("got %q %q, want %q %q", key, text, c.key, c.text)
 		}
@@ -46,22 +47,22 @@ func TestTranslateKey(t *testing.T) {
 func TestDisplayColWideAndTabs(t *testing.T) {
 	line := "a\t😀🇨🇦b" // tab to 4, then two characters of width 2
 	for col, want := range map[int]int{0: 0, 1: 1, 2: 4, 3: 6, 5: 8, 6: 9} {
-		eq(t, displayCol(line, col, 4), want)
+		eq(t, DisplayCol(line, col, 4), want)
 	}
 	for x, want := range map[int]int{0: 0, 1: 1, 3: 1, 4: 2, 5: 2, 6: 3, 7: 3, 8: 5, 9: 6, 99: 6} {
-		eq(t, colAt(line, x, 4), want)
+		eq(t, ColAt(line, x, 4), want)
 	}
 }
 
 func TestControlCharactersAreMadeVisible(t *testing.T) {
 	for _, line := range []string{"\x1b[31m", "\r", "\x7f", "\u009b", "​", "\xff"} {
-		eachCell(line, 4, func(c cell) bool {
-			for _, r := range c.s {
+		EachCell(line, 4, func(c Cell) bool {
+			for _, r := range c.S {
 				if r < ' ' || r == 0x7f || r >= 0x80 && r < 0xa0 {
-					t.Fatalf("%q draws %q", line, c.s)
+					t.Fatalf("%q draws %q", line, c.S)
 				}
 			}
-			if c.w < 1 {
+			if c.W < 1 {
 				t.Fatalf("%q has a cell with no width", line)
 			}
 			return true
@@ -71,17 +72,17 @@ func TestControlCharactersAreMadeVisible(t *testing.T) {
 
 func TestPosFromScreenWithGutterScrollAndEmoji(t *testing.T) {
 	ed := editor.New(buffer.New("zero\none\n😀😀ab"))
-	v := view{w: 20, h: 10, top: 1}
-	g := v.gutter(ed)
-	eq(t, v.posAt(ed, g+0, 0), buffer.Pos{Line: 1, Col: 0})
-	eq(t, v.posAt(ed, g+2, 1), buffer.Pos{Line: 2, Col: 1})
-	eq(t, v.posAt(ed, g+3, 1), buffer.Pos{Line: 2, Col: 1})
-	eq(t, v.posAt(ed, 0, 1), buffer.Pos{Line: 2, Col: 0})
-	eq(t, v.posAt(ed, g+99, 8), buffer.Pos{Line: 2, Col: 4})
-	v.left = 4
-	eq(t, v.posAt(ed, g, 1), buffer.Pos{Line: 2, Col: 2})
+	v := View{W: 20, H: 10, Top: 1}
+	g := v.Gutter(ed)
+	eq(t, v.PosAt(ed, g+0, 0), buffer.Pos{Line: 1, Col: 0})
+	eq(t, v.PosAt(ed, g+2, 1), buffer.Pos{Line: 2, Col: 1})
+	eq(t, v.PosAt(ed, g+3, 1), buffer.Pos{Line: 2, Col: 1})
+	eq(t, v.PosAt(ed, 0, 1), buffer.Pos{Line: 2, Col: 0})
+	eq(t, v.PosAt(ed, g+99, 8), buffer.Pos{Line: 2, Col: 4})
+	v.Left = 4
+	eq(t, v.PosAt(ed, g, 1), buffer.Pos{Line: 2, Col: 2})
 	ed.Options.LineNumbers = false
-	eq(t, v.gutter(ed), 0)
+	eq(t, v.Gutter(ed), 0)
 }
 
 func TestScrollKeepsCursorVisible(t *testing.T) {
@@ -90,20 +91,20 @@ func TestScrollKeepsCursorVisible(t *testing.T) {
 		long += "x"
 	}
 	ed := editor.New(buffer.New("a\nb\nc\nd\ne\nf\n" + long))
-	v := view{w: 20, h: 4} // 3 rows of text
+	v := View{W: 20, H: 4} // 3 rows of text
 	ed.MoveTo(buffer.Pos{Line: 6, Col: 100}, false)
-	v.follow(ed)
-	eq(t, v.top, 4)
-	x := displayCol(ed.Buf.Line(6), 100, 4) - v.left
-	if x < 0 || x >= v.w-v.gutter(ed) {
+	v.Follow(ed)
+	eq(t, v.Top, 4)
+	x := DisplayCol(ed.Buf.Line(6), 100, 4) - v.Left
+	if x < 0 || x >= v.W-v.Gutter(ed) {
 		t.Fatalf("cursor drawn at %d", x)
 	}
 	ed.MoveTo(buffer.Pos{}, false)
-	v.follow(ed)
-	eq(t, v.top, 0)
-	eq(t, v.left, 0)
-	v = view{w: 1, h: 1} // must not panic
-	v.follow(ed)
+	v.Follow(ed)
+	eq(t, v.Top, 0)
+	eq(t, v.Left, 0)
+	v = View{W: 1, H: 1} // must not panic
+	v.Follow(ed)
 }
 
 func TestThemesStayReadableIn256Colours(t *testing.T) {
@@ -111,9 +112,9 @@ func TestThemesStayReadableIn256Colours(t *testing.T) {
 	for i := 16; i < 256; i++ {
 		palette = append(palette, tcell.PaletteColor(i))
 	}
-	for name, th := range themes {
+	for name, th := range Themes {
 		seen := map[tcell.Color]string{}
-		for what, st := range map[string]tcell.Style{"text": th.text, "selected": th.selected, "match": th.match, "status": th.status} {
+		for what, st := range map[string]tcell.Style{"text": th.Text, "selected": th.Selected, "match": th.Match, "status": th.Status} {
 			c := tcell.FindColor(st.GetBackground(), palette)
 			if other, dup := seen[c]; dup {
 				t.Errorf("%s: %s and %s look the same", name, what, other)
@@ -139,13 +140,13 @@ func contrast(a, b tcell.Color) float64 {
 }
 
 func TestCustomColours(t *testing.T) {
-	th := themeFor(editor.Options{Theme: "light", Colors: map[string]int32{"background": 0x010203, "strings": 0x040506}})
-	eq(t, th.text.GetBackground().Hex(), 0x010203)
-	eq(t, th.gutter.GetBackground().Hex(), 0x010203)
-	eq(t, th.text.GetForeground(), themes["light"].text.GetForeground())
-	eq(t, th.code["strings"].Hex(), 0x040506)
-	eq(t, th.code["types"], themes["light"].code["types"])
-	for name, p := range palettes {
+	th := ThemeFor(editor.Options{Theme: "light", Colors: map[string]int32{"background": 0x010203, "strings": 0x040506}})
+	eq(t, th.Text.GetBackground().Hex(), 0x010203)
+	eq(t, th.Gutter.GetBackground().Hex(), 0x010203)
+	eq(t, th.Text.GetForeground(), Themes["light"].Text.GetForeground())
+	eq(t, th.Code["strings"].Hex(), 0x040506)
+	eq(t, th.Code["types"], Themes["light"].Code["types"])
+	for name, p := range Palettes {
 		for _, colour := range editor.ColorNames {
 			if _, ok := p[colour]; !ok {
 				t.Errorf("%s has no %s", name, colour)
@@ -156,14 +157,14 @@ func TestCustomColours(t *testing.T) {
 }
 
 func TestCodeColoursAreReadable(t *testing.T) {
-	for name, th := range themes {
+	for name, th := range Themes {
 		for _, group := range syntax.Groups {
-			c, ok := th.code[group]
+			c, ok := th.Code[group]
 			if !ok {
 				t.Errorf("%s has no colour for %s", name, group)
 				continue
 			}
-			for _, bg := range []tcell.Style{th.text, th.line} {
+			for _, bg := range []tcell.Style{th.Text, th.Line} {
 				if got := contrast(c, bg.GetBackground()); got < 4.5 {
 					t.Errorf("%s: %s has a contrast of only %.1f", name, group, got)
 				}

@@ -1,4 +1,4 @@
-package syntax
+package syntax_test
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
+	. "github.com/Hi-kue/nordo/internal/syntax"
 )
 
 // show writes a line as "group‹text›", leaving out what has no colour.
@@ -140,8 +141,9 @@ func TestColoursFollowEdits(t *testing.T) {
 		}
 		h.Use(b, all(name))
 		fresh := Highlighter{}
-		other := buffer.New(b.String())
-		fresh.buf, fresh.lang, fresh.groups, fresh.states = other, h.lang, h.groups, []state{{}}
+		other, _ := buffer.Open(map[string]string{"Go": "none.go", "Shell": "none.sh"}[name]) // no such file
+		other.Insert(buffer.Pos{}, b.String())
+		fresh.Use(other, all(name))
 		for range 5 {
 			n := r.IntN(b.LineCount())
 			if got, want := fmt.Sprint(h.Line(n)), fmt.Sprint(fresh.Line(n)); got != want {

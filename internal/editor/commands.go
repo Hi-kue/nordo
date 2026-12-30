@@ -6,9 +6,9 @@ import (
 	"github.com/Hi-kue/nordo/internal/buffer"
 )
 
-// builtins are the commands every frontend has. Keys, macros and the command
+// Builtins are the commands every frontend has. Keys, macros and the command
 // bar all use these names.
-var builtins = map[string]Command{
+var Builtins = map[string]Command{
 	"save":       save,
 	"save_all":   save, // Nordo edits one file, so they are the same
 	"save_force": func(e *Editor) error { return e.SaveAs(e.Buf.Path(), true) },
@@ -16,11 +16,14 @@ var builtins = map[string]Command{
 	"quit_force": quitForce,
 
 	// These need a screen, so a frontend replaces them.
-	"open":        needsFrontend,
-	"command_bar": needsFrontend,
-	"show_keys":   needsFrontend,
-	"goto_line":   needsFrontend,
-	"replace":     needsFrontend,
+	"open":         needsFrontend,
+	"command_bar":  needsFrontend,
+	"show_keys":    needsFrontend,
+	"goto_line":    needsFrontend,
+	"new_file":     needsFrontend,
+	"open_project": needsFrontend,
+	"open_config":  needsFrontend,
+	"replace":      needsFrontend,
 
 	"toggle_comment":    toggleComment,
 	"toggle_wrap":       toggleWrap,
@@ -30,7 +33,7 @@ var builtins = map[string]Command{
 	"copy":              copyText,
 	"cut":               cut,
 	"paste":             paste,
-	"select_all":        func(e *Editor) error { e.selectRange(buffer.Pos{}, e.Buf.End()); return nil },
+	"select_all":        func(e *Editor) error { e.SelectRange(buffer.Pos{}, e.Buf.End()); return nil },
 	"duplicate_line":    duplicateLine,
 	"cut_line":          cutLine,
 	"newline":           newline,

@@ -9,8 +9,8 @@ import (
 	"github.com/Hi-kue/nordo/internal/state"
 )
 
-// backupWait is how long after a change it is backed up, at least.
-var backupWait = 2 * time.Second
+// BackupWait is how long after a change it is backed up, at least.
+var BackupWait = 2 * time.Second
 
 // backup keeps a copy of unsaved changes, in case Nordo can't quit normally.
 type backup struct {
@@ -32,7 +32,7 @@ func (a *app) watchChanges() {
 		b.Drop()
 		b.buf, b.due = nil, nil
 	case b.due == nil && (b.buf != buf || b.rev != buf.Rev()):
-		b.due = time.After(max(backupWait, b.wait))
+		b.due = time.After(max(BackupWait, b.wait))
 	}
 }
 
@@ -49,7 +49,7 @@ func (a *app) backUp() bool {
 	b.wait = 20 * time.Since(start) // a huge file must not make typing slow
 	if err != nil && !b.failed {
 		b.failed = true
-		ed.Message = "can't back up unsaved changes: " + describe(err)
+		ed.Message = "can't back up unsaved changes: " + Describe(err)
 	}
 	return err == nil
 }
@@ -65,9 +65,9 @@ func (a *app) opened() {
 		if at, ok := state.Place(ed.StateDir, ed.Buf.Path()); ok {
 			ed.MoveTo(at, false)
 			if !ed.Options.SoftWrap { // show it in the middle
-				a.view.top = max(0, ed.Cursor.Line-a.view.rows()/2)
+				a.view.Top = max(0, ed.Cursor.Line-a.view.rows()/2)
 			}
-			a.view.follow(ed)
+			a.view.Follow(ed)
 		}
 	}
 	if ed.Options.Recovery {

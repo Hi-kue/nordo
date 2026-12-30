@@ -1,4 +1,4 @@
-package editor
+package editor_test
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
+	. "github.com/Hi-kue/nordo/internal/editor"
 )
 
 func pos(line, col int) buffer.Pos { return buffer.Pos{Line: line, Col: col} }

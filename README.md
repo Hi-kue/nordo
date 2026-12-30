@@ -44,6 +44,8 @@ more changes later down the line.
 
 | Command                     | What it Opens                      |
 | --------------------------- | ---------------------------------- |
+| `nordo`                     | The start screen.                  |
+| `nordo my-project`          | The start screen, in that folder.  |
 | `nordo file.txt`            | The terminal editor, the default.  |
 | `nordo --as-tedit file.txt` | The terminal editor, by name.      |
 | `nordo --as-gui file.txt`   | The GUI editor, in its own window. |
@@ -51,7 +53,19 @@ more changes later down the line.
 Both the GUI and the terminal editor share the same config file, you pick the one you want to start
 with through `--as-tedit` and `--as-gui` flags before passing on the file or `.`.
 
+### Start Screen
+
+Without a file, Nordo shows a menu: new file, open a file, open a project, edit the config, and your recent
+files. Press the key beside a line, click it, or use the arrows and Enter. Shortcuts such as Ctrl-E work too.
+
+Opening a project makes Nordo work in that folder, so file names and `$` commands start from there. Set
+`dashboard = false` in `options` to start with an empty file instead.
+
 ## Configuration
+
+[`defaults/nordo.cfg.lua`](defaults/nordo.cfg.lua) shows every option, with what it does. "Edit the config"
+on the start screen, or `open_config` in the command bar, creates your own copy at
+`~/.config/nordo/nordo.cfg.lua` if you don't have one, and opens it.
 
 `nordo.cfg.lua` returns one table with five sections:
 
@@ -241,10 +255,12 @@ internal/
   config/           Finds, loads and checks nordo.cfg.lua.
   syntax/           Finds the parts of code to colour.
   state/            Backups and cursor places, kept between runs.
+  cli/              Reads the command line.
   luaapi/           The nordo.* functions available in Lua.
   tui/              The terminal editor.
   gui/              The GUI editor.
 defaults/           The default nordo.cfg.lua.
+tests/              The tests, in a folder for each package. Run them with `go test ./...`.
 .agents/            The design doc and the implementation plan.
 ```
 

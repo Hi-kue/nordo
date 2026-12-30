@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -10,6 +10,7 @@ import (
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
 	"github.com/Hi-kue/nordo/internal/state"
+	. "github.com/Hi-kue/nordo/internal/tui"
 )
 
 // at opens path, with what Nordo remembers kept in dir.
@@ -88,9 +89,9 @@ func TestRecoverAfterACrash(t *testing.T) {
 }
 
 func TestBackupWhileTyping(t *testing.T) {
-	old := backupWait
-	backupWait = 50 * time.Millisecond
-	defer func() { backupWait = old }()
+	old := BackupWait
+	BackupWait = 50 * time.Millisecond
+	defer func() { BackupWait = old }()
 	dir, path := t.TempDir(), filepath.Join(t.TempDir(), "a.txt")
 	has := func(want string) func() bool {
 		return func() bool {

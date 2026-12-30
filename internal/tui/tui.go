@@ -23,7 +23,7 @@ import (
 type app struct {
 	ed     *editor.Editor
 	scr    tcell.Screen
-	view   view
+	view   View
 	prompt *prompt
 
 	dragging bool
@@ -34,6 +34,7 @@ type app struct {
 	keysTop  int // first hint shown
 
 	backup backup
+	home   home
 
 	output    *output // nil if there is none
 	lastShell string
@@ -60,17 +61,17 @@ func Run(ed *editor.Editor) error {
 		return err
 	}
 	defer scr.Fini() // also after a panic, so the terminal stays usable
-	return run(scr, ed, systemClipboard())
+	return RunOn(scr, ed, systemClipboard())
 }
 
-func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
+func RunOn(scr tcell.Screen, ed *editor.Editor, clip Clipboard) error {
 	a := &app{ed: ed, scr: scr, calls: make(chan func()), closed: make(chan struct{})}
 	a.backup.Backup = state.NewBackup(ed.StateDir)
 	ed.Do, ed.StartMacro = a.do, a.startMacro
-	ed.MoveRows = func(p buffer.Pos, goal, rows int) (buffer.Pos, int, bool) { return a.view.moveRows(ed, p, goal, rows) }
-	ed.SystemPaste = clip.read
+	ed.MoveRows = func(p buffer.Pos, goal, rows int) (buffer.Pos, int, bool) { return a.view.MoveRows(ed, p, goal, rows) }
+	ed.SystemPaste = clip.Read
 	ed.SystemCopy = func(text string) {
-		if !clip.write(text) {
+		if !clip.Write(text) {
 			scr.SetClipboard([]byte(text)) // many terminals can do it for us
 		}
 	}
@@ -78,6 +79,9 @@ func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
 	ed.Register("open", func(*editor.Editor) error { a.askOpen(); return nil })
 	ed.Register("find", func(*editor.Editor) error { a.askFind(); return nil })
 	ed.Register("replace", func(*editor.Editor) error { a.askReplace(); return nil })
+	ed.Register("new_file", func(*editor.Editor) error { a.newFile(); return nil })
+	ed.Register("open_project", func(*editor.Editor) error { a.askProject(); return nil })
+	ed.Register("open_config", func(*editor.Editor) error { a.openConfig(); return nil })
 	ed.Register("goto_line", func(*editor.Editor) error { a.askGoTo(); return nil })
 	ed.Register("show_keys", func(*editor.Editor) error { a.showKeys = true; return nil })
 	// The system sends these when the terminal closes or the computer shuts
@@ -97,6 +101,7 @@ func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
 	scr.EnableMouse(tcell.MouseButtonEvents | tcell.MouseDragEvents)
 	scr.EnablePaste()
 	a.resize()
+	a.showHome()
 	a.opened()
 	for !ed.WantQuit {
 		a.watchChanges()
@@ -118,17 +123,17 @@ func run(scr tcell.Screen, ed *editor.Editor, clip clipboard) error {
 			a.pressed, a.fade = nil, nil
 		case fn := <-a.calls:
 			fn()
-			a.view.follow(ed)
+			a.view.Follow(ed)
 		}
 	}
 	return nil
 }
 
 func (a *app) resize() {
-	a.view.w, a.view.h = a.scr.Size()
+	a.view.W, a.view.H = a.scr.Size()
 	a.layout()
 	a.ed.PageSize = max(1, a.view.rows()-1)
-	a.view.follow(a.ed)
+	a.view.Follow(a.ed)
 }
 
 func (a *app) handle(ev tcell.Event) {
@@ -147,7 +152,7 @@ func (a *app) handle(ev tcell.Event) {
 		if !ev.Pressed() {
 			return
 		}
-		key, text := translateKey(ev)
+		key, text := TranslateKey(ev)
 		if a.pasting {
 			a.addPaste(key, text)
 			return
@@ -168,13 +173,16 @@ func (a *app) key(key, text string) {
 	if a.output != nil && a.prompt == nil && a.outputKey(key) {
 		return
 	}
-	defer func() { a.view.follow(a.ed) }()
+	defer func() { a.view.Follow(a.ed) }()
 	if a.prompt != nil {
 		a.promptKey(key, text)
 		return
 	}
 	if key == "escape" && a.stop != nil {
 		a.stop()
+		return
+	}
+	if a.atHome() && a.homeKey(key) {
 		return
 	}
 	bound, err := a.ed.Press(key)
@@ -211,7 +219,7 @@ func (a *app) endPaste() {
 		return
 	}
 	a.ed.Paste(text)
-	a.view.follow(a.ed)
+	a.view.Follow(a.ed)
 }
 
 func (a *app) mouse(ev *tcell.EventMouse) {
@@ -237,18 +245,28 @@ func (a *app) mouse(ev *tcell.EventMouse) {
 			return
 		}
 	}
+	if a.atHome() {
+		if ev.Buttons()&tcell.ButtonPrimary != 0 && a.prompt == nil && !a.dragging {
+			a.homeClick(y)
+			a.dragging = true // until the button is let go
+			a.view.Follow(a.ed)
+		} else if ev.Buttons()&tcell.ButtonPrimary == 0 {
+			a.dragging = false
+		}
+		return
+	}
 	switch buttons := ev.Buttons(); {
 	case buttons&tcell.WheelUp != 0:
-		a.view.scroll(a.ed, -3)
+		a.view.Scroll(a.ed, -3)
 	case buttons&tcell.WheelDown != 0:
-		a.view.scroll(a.ed, 3)
+		a.view.Scroll(a.ed, 3)
 	case buttons&tcell.ButtonPrimary == 0:
 		a.dragging = false
 	case a.prompt != nil, !a.dragging && y >= a.view.rows():
 	default:
-		a.ed.MoveTo(a.view.posAt(a.ed, x, y), a.dragging || ev.Modifiers()&tcell.ModShift != 0)
+		a.ed.MoveTo(a.view.PosAt(a.ed, x, y), a.dragging || ev.Modifiers()&tcell.ModShift != 0)
 		a.dragging = true
-		a.view.follow(a.ed)
+		a.view.Follow(a.ed)
 	}
 }
 

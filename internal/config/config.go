@@ -29,9 +29,25 @@ type Config struct {
 func DefaultPath() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return fileName
+		return FileName
 	}
-	return filepath.Join(home, ".config", "nordo", fileName)
+	return filepath.Join(home, ".config", "nordo", FileName)
+}
+
+// Create writes the default config to path, unless there is a file already.
+func Create(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(defaults.Config)
+	return errors.Join(err, f.Close())
 }
 
 // Default returns the config that ships with Nordo.
@@ -45,8 +61,6 @@ func Default() *Config {
 		// Tests load this file, so a release can't get here.
 		panic("nordo: the built-in config is broken: " + err.Error())
 	}
-	// Its example plugin folder isn't there for most people.
-	cfg.warnings = nil
 	return cfg
 }
 

@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -15,6 +15,7 @@ import (
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
 	"github.com/Hi-kue/nordo/internal/syntax"
+	. "github.com/Hi-kue/nordo/internal/tui"
 )
 
 // session is a real editor running on tcell's pretend terminal.
@@ -34,10 +35,10 @@ const (
 
 func start(t *testing.T, text string, setup ...func(*editor.Editor)) *session {
 	t.Helper()
-	return startWith(t, clipboard{}, text, setup...)
+	return startWith(t, Clipboard{}, text, setup...)
 }
 
-func startWith(t *testing.T, clip clipboard, text string, setup ...func(*editor.Editor)) *session {
+func startWith(t *testing.T, clip Clipboard, text string, setup ...func(*editor.Editor)) *session {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "f.txt")
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
@@ -53,7 +54,7 @@ func startWith(t *testing.T, clip clipboard, text string, setup ...func(*editor.
 		fn(ed)
 	}
 	term := vt.NewMockTerm(vt.MockOptSize{X: 100, Y: 10}, vt.MockOptColors(1<<24))
-	scr, err := tcell.NewTerminfoScreenFromTty(&keyTty{Tty: term})
+	scr, err := tcell.NewTerminfoScreenFromTty(&KeyTty{Tty: term})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +64,7 @@ func startWith(t *testing.T, clip clipboard, text string, setup ...func(*editor.
 	s := &session{t, term, ed, path, make(chan error, 1)}
 	go func() {
 		defer scr.Fini()
-		s.done <- run(scr, ed, clip)
+		s.done <- RunOn(scr, ed, clip)
 	}()
 	return s
 }
@@ -163,7 +164,7 @@ func TestQuitDoesNotLoseTextWhenSaveFails(t *testing.T) {
 
 func TestReasonComesBeforePath(t *testing.T) {
 	_, err := os.Open(filepath.Join(t.TempDir(), "gone"))
-	if got := describe(err); !strings.HasPrefix(got, "no such file") && runtime.GOOS != "windows" {
+	if got := Describe(err); !strings.HasPrefix(got, "no such file") && runtime.GOOS != "windows" {
 		t.Fatal(got)
 	}
 }
@@ -186,7 +187,7 @@ func TestSaveAsksBeforeOverwritingOutsideChange(t *testing.T) {
 func TestUnnamedTextAsksForAName(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "new.txt")
 	s := start(t, "", func(ed *editor.Editor) { *ed = *editor.New(buffer.New("")) })
-	s.keys("hi", ctrlQ, "y")
+	s.keys("n", "hi", ctrlQ, "y") // n is New file on the start screen
 	s.see(9, "Save as")
 	s.keys(path, enter)
 	s.exits()
@@ -345,12 +346,12 @@ func TestKeyBoxIsSmallAndFitsAnyScreen(t *testing.T) {
 	for w := range 130 {
 		for h := range 50 {
 			for _, top := range []int{0, 7, len(hints)} {
-				rows := keyBox(hints, top, w, h)
-				if len(rows) > min(h, boxRows+2) {
+				rows := KeyBox(hints, top, w, h)
+				if len(rows) > min(h, BoxRows+2) {
 					t.Fatalf("%dx%d: %d rows", w, h, len(rows))
 				}
 				for _, r := range rows {
-					if n := width(r); n > min(w, boxWidth) || n != width(rows[0]) {
+					if n := Width(r); n > min(w, BoxWidth) || n != Width(rows[0]) {
 						t.Fatalf("%dx%d: row of %d in %q", w, h, n, rows)
 					}
 				}
@@ -375,9 +376,9 @@ func TestGoToLineAndIndentKeys(t *testing.T) {
 }
 
 func TestKeyViewer(t *testing.T) {
-	old := viewerTime
-	viewerTime = 400 * time.Millisecond
-	defer func() { viewerTime = old }()
+	old := ViewerTime
+	ViewerTime = 400 * time.Millisecond
+	defer func() { ViewerTime = old }()
 
 	s := start(t, "a\nb\nc\nd\ne\nf\ng")
 	s.keys("x", "\x1b[B") // typing and plain arrows aren't shortcuts
@@ -446,7 +447,7 @@ func (f *fakeTty) Read(p []byte) (int, error) {
 }
 
 func TestKeyTtyKeepsWhatDoesNotFit(t *testing.T) {
-	tty := &keyTty{Tty: &fakeTty{reads: []string{"a\x08\x08b", "c"}}}
+	tty := &KeyTty{Tty: &fakeTty{reads: []string{"a\x08\x08b", "c"}}}
 	got, p := "", make([]byte, 5)
 	for !strings.HasSuffix(got, "c") {
 		n, err := tty.Read(p)
@@ -458,7 +459,7 @@ func TestKeyTtyKeepsWhatDoesNotFit(t *testing.T) {
 
 // matched counts the cells of a row drawn in the match colour.
 func (s *session) matched(y int) (n int) {
-	want := themes["dark"].match.GetBackground().Hex()
+	want := Themes["dark"].Match.GetBackground().Hex()
 	for x := range 100 {
 		if s.term.GetCell(vt.Coord{X: vt.Col(x), Y: vt.Row(y)}).S.Bg().Hex() == want {
 			n++
@@ -516,8 +517,8 @@ func TestHighlighting(t *testing.T) {
 	colour := func(s *session, x, y int) int32 {
 		return s.term.GetCell(vt.Coord{X: vt.Col(x), Y: vt.Row(y)}).S.Fg().Hex()
 	}
-	th := themes["dark"]
-	plain, keyword, comment := th.text.GetForeground().Hex(), th.code["keywords"].Hex(), th.code["comments"].Hex()
+	th := Themes["dark"]
+	plain, keyword, comment := th.Text.GetForeground().Hex(), th.Code["keywords"].Hex(), th.Code["comments"].Hex()
 
 	s := start(t, "\treturn x\nreturn y", asGo) // off by default
 	s.see(1, "return y")

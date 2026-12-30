@@ -37,9 +37,9 @@ type header struct {
 	Col  int       `json:"col"`
 }
 
-// key names a file without saying which it is. An empty path is the text
+// Key names a file without saying which it is. An empty path is the text
 // that has no file yet.
-func key(path string) string {
+func Key(path string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(absolute(path))))[:16]
 }
 
@@ -62,7 +62,7 @@ func (b *Backup) Write(path string, cursor buffer.Pos, text string) error {
 	if err != nil {
 		return err
 	}
-	file := filepath.Join(b.dir, key(path)+"-"+b.id)
+	file := filepath.Join(b.dir, Key(path)+"-"+b.id)
 	if b.file != "" && b.file != file {
 		b.Drop()
 	}
@@ -96,7 +96,7 @@ func (b *Backup) Others(path string) []Found {
 	var found []Found
 	for _, entry := range entries {
 		file := filepath.Join(b.dir, entry.Name())
-		if file == b.file || !strings.HasPrefix(entry.Name(), key(path)+"-") {
+		if file == b.file || !strings.HasPrefix(entry.Name(), Key(path)+"-") {
 			continue
 		}
 		data, err := os.ReadFile(file)
@@ -123,9 +123,9 @@ func (f Found) Remove() {
 	}
 }
 
-const maxPlaces = 1000
+const MaxPlaces = 1000
 
-type place struct {
+type Remembered struct {
 	Path string `json:"path"`
 	Line int    `json:"line"`
 	Col  int    `json:"col"`
@@ -133,7 +133,7 @@ type place struct {
 
 // places are in the order they were last used. A missing or broken file
 // gives none.
-func places(dir string) (ps []place) {
+func places(dir string) (ps []Remembered) {
 	data, err := os.ReadFile(filepath.Join(dir, "places.json"))
 	if err != nil || json.Unmarshal(data, &ps) != nil {
 		return nil
@@ -152,22 +152,35 @@ func Place(dir, path string) (buffer.Pos, bool) {
 	return buffer.Pos{}, false
 }
 
+// Recent returns up to n files that were closed last and still exist, the
+// newest first.
+func Recent(dir string, n int) []string {
+	var paths []string
+	for _, p := range slices.Backward(places(dir)) {
+		if len(paths) == n {
+			break
+		}
+		if info, err := os.Stat(p.Path); err == nil && info.Mode().IsRegular() {
+			paths = append(paths, p.Path)
+		}
+	}
+	return paths
+}
+
 // SetPlace remembers where the cursor is in path.
 func SetPlace(dir, path string, at buffer.Pos) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	data, err := json.Marshal(put(places(dir), place{absolute(path), at.Line, at.Col}))
+	data, err := json.Marshal(Put(places(dir), Remembered{absolute(path), at.Line, at.Col}))
 	if err != nil {
 		return err
 	}
 	return buffer.WriteFile(filepath.Join(dir, "places.json"), string(data))
 }
 
-func put(ps []place, p place) []place {
-	ps = slices.DeleteFunc(ps, func(old place) bool { return old.Path == p.Path })
-	if p.Line != 0 || p.Col != 0 {
-		ps = append(ps, p)
-	}
-	return ps[max(0, len(ps)-maxPlaces):]
+func Put(ps []Remembered, p Remembered) []Remembered {
+	ps = slices.DeleteFunc(ps, func(old Remembered) bool { return old.Path == p.Path })
+	ps = append(ps, p)
+	return ps[max(0, len(ps)-MaxPlaces):]
 }

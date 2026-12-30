@@ -9,57 +9,57 @@ import (
 	"time"
 )
 
-// clipboardTimeout keeps a stuck clipboard tool from freezing the editor.
-var clipboardTimeout = 2 * time.Second
+// ClipboardTimeout keeps a stuck clipboard tool from freezing the editor.
+var ClipboardTimeout = 2 * time.Second
 
-// clipboard is the pair of commands that reach the computer's clipboard. It
+// Clipboard is the pair of commands that reach the computer's Clipboard. It
 // is empty if there are none.
-type clipboard struct{ copy, paste []string }
+type Clipboard struct{ Copy, Paste []string }
 
-func systemClipboard() clipboard {
-	return findClipboard(runtime.GOOS,
+func systemClipboard() Clipboard {
+	return FindClipboard(runtime.GOOS,
 		func(name string) bool { return os.Getenv(name) != "" },
 		func(tool string) bool { _, err := exec.LookPath(tool); return err == nil })
 }
 
-func findClipboard(goos string, env, installed func(string) bool) clipboard {
+func FindClipboard(goos string, env, installed func(string) bool) Clipboard {
 	switch {
 	case env("SSH_CONNECTION"):
 		// The tools would reach the other computer's clipboard. The terminal
 		// knows the right one.
-		return clipboard{}
+		return Clipboard{}
 	case goos == "darwin":
-		return clipboard{[]string{"pbcopy"}, []string{"pbpaste"}}
+		return Clipboard{[]string{"pbcopy"}, []string{"pbpaste"}}
 	case goos == "windows":
 		// shortcut: starting PowerShell takes a moment; call the Windows API
 		// if that is too slow.
 		ps := []string{"powershell", "-NoProfile", "-NonInteractive", "-Command"}
-		return clipboard{
+		return Clipboard{
 			append(ps[:4:4], "[Console]::InputEncoding=[Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())"),
 			append(ps[:4:4], "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Console]::Out.Write((Get-Clipboard -Raw))"),
 		}
 	case env("WAYLAND_DISPLAY") && installed("wl-copy") && installed("wl-paste"):
-		return clipboard{[]string{"wl-copy"}, []string{"wl-paste", "--no-newline"}}
+		return Clipboard{[]string{"wl-copy"}, []string{"wl-paste", "--no-newline"}}
 	case env("DISPLAY") && installed("xclip"):
-		return clipboard{[]string{"xclip", "-selection", "clipboard", "-in"}, []string{"xclip", "-selection", "clipboard", "-out"}}
+		return Clipboard{[]string{"xclip", "-selection", "clipboard", "-in"}, []string{"xclip", "-selection", "clipboard", "-out"}}
 	case env("DISPLAY") && installed("xsel"):
-		return clipboard{[]string{"xsel", "--clipboard", "--input"}, []string{"xsel", "--clipboard", "--output"}}
+		return Clipboard{[]string{"xsel", "--clipboard", "--input"}, []string{"xsel", "--clipboard", "--output"}}
 	}
-	return clipboard{}
+	return Clipboard{}
 }
 
-func (c clipboard) write(text string) bool {
-	_, ok := runTool(c.copy, text)
+func (c Clipboard) Write(text string) bool {
+	_, ok := runTool(c.Copy, text)
 	return ok
 }
 
-func (c clipboard) read() (string, bool) { return runTool(c.paste, "") }
+func (c Clipboard) Read() (string, bool) { return runTool(c.Paste, "") }
 
 func runTool(args []string, input string) (string, bool) {
 	if len(args) == 0 {
 		return "", false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), clipboardTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), ClipboardTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Stdin = strings.NewReader(input)

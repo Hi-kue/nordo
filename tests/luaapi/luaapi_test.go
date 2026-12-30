@@ -1,4 +1,4 @@
-package luaapi
+package luaapi_test
 
 import (
 	"strings"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
+	. "github.com/Hi-kue/nordo/internal/luaapi"
 )
 
 func setup(t *testing.T, text string) (*lua.LState, *editor.Editor) {

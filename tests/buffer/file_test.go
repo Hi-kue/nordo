@@ -1,4 +1,4 @@
-package buffer
+package buffer_test
 
 import (
 	"errors"
@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	. "github.com/Hi-kue/nordo/internal/buffer"
 )
 
 func write(t *testing.T, name, text string) string {
@@ -93,7 +95,7 @@ func TestNewLinesFollowCRLF(t *testing.T) {
 	p := write(t, "f", "a\r\nb\r\n")
 	b := open(t, p)
 	eq(t, b.Line(0), "a")
-	b.Insert(Pos{0, 1}, "\nx\r\ny")
+	b.Insert(pos(0, 1), "\nx\r\ny")
 	save(t, b)
 	eq(t, read(t, p), "a\r\nx\r\ny\r\nb\r\n")
 }

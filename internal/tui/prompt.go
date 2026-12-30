@@ -171,12 +171,24 @@ func (a *app) open(path string) {
 	if path == "" {
 		return
 	}
-	path = config.Expand(path, "")
-	err := a.openPath(path, false)
+	a.switchTo(config.Expand(path, ""), nil)
+}
+
+// switchTo opens a file, or a new one if path is empty, and then runs then.
+// It asks first if that would lose something.
+func (a *app) switchTo(path string, then func()) {
+	open := func(force bool) error {
+		err := a.openPath(path, force)
+		if err == nil && then != nil {
+			then()
+		}
+		return err
+	}
+	err := open(false)
 	if errors.Is(err, editor.ErrUnsaved) {
 		a.confirm("Discard unsaved changes?", func(yes bool) {
 			if yes {
-				a.report(a.openPath(path, true))
+				a.report(open(true))
 			}
 		})
 		return
@@ -199,12 +211,12 @@ func (a *app) report(err error) {
 	case errors.Is(err, buffer.ErrNoPath), errors.Is(err, buffer.ErrChanged):
 		a.saveFailed(err, nil)
 	default:
-		a.ed.Message = describe(err)
+		a.ed.Message = Describe(err)
 	}
 }
 
-// describe puts the reason before the path, which may not fit on the screen.
-func describe(err error) string {
+// Describe puts the reason before the path, which may not fit on the screen.
+func Describe(err error) string {
 	if path, ok := errors.AsType[*fs.PathError](err); ok {
 		return path.Err.Error() + ": " + path.Path
 	}
@@ -229,7 +241,7 @@ func (a *app) saveFailed(err error, then func()) {
 			}
 		})
 	default:
-		a.ed.Message = describe(err)
+		a.ed.Message = Describe(err)
 	}
 }
 

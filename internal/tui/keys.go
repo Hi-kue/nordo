@@ -19,9 +19,9 @@ var keyNames = map[tcell.Key]string{
 	tcell.KeyF9: "f9", tcell.KeyF10: "f10", tcell.KeyF11: "f11", tcell.KeyF12: "f12",
 }
 
-// translateKey turns a key press into a key name like the config's, and the
+// TranslateKey turns a key press into a key name like the config's, and the
 // text it types if it isn't a shortcut.
-func translateKey(ev *tcell.EventKey) (key, text string) {
+func TranslateKey(ev *tcell.EventKey) (key, text string) {
 	mod := ev.Modifiers()
 	ctrl, alt, shift := mod&tcell.ModCtrl != 0, mod&tcell.ModAlt != 0, mod&tcell.ModShift != 0
 	base := keyNames[ev.Key()]

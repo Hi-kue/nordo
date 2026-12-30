@@ -10,21 +10,21 @@ type row struct{ line, n int }
 
 func (r row) before(s row) bool { return r.line < s.line || r.line == s.line && r.n < s.n }
 
-// wrapStarts returns the screen columns at which the rows of a line start,
+// WrapStarts returns the screen columns at which the rows of a line start,
 // if they are w wide. It breaks after spaces where it can. A single space may
 // take the column after the row, which the caller keeps free.
-func wrapStarts(line string, tab, w int) []int {
+func WrapStarts(line string, tab, w int) []int {
 	starts := []int{0}
 	start, space := 0, 0
-	eachCell(line, tab, func(c cell) bool {
-		for c.x > start && c.x+c.w-start > w && (c.s != " " || c.w > 1 || c.x-start > w) {
-			if start = c.x; space > starts[len(starts)-1] {
+	EachCell(line, tab, func(c Cell) bool {
+		for c.X > start && c.X+c.W-start > w && (c.S != " " || c.W > 1 || c.X-start > w) {
+			if start = c.X; space > starts[len(starts)-1] {
 				start = space
 			}
 			starts = append(starts, start)
 		}
-		if c.s == " " {
-			space = c.x + c.w
+		if c.S == " " {
+			space = c.X + c.W
 		}
 		return true
 	})
@@ -32,11 +32,11 @@ func wrapStarts(line string, tab, w int) []int {
 }
 
 // starts returns the screen columns at which the rows of line n start.
-func (v *view) starts(ed *editor.Editor, n int) []int {
+func (v *View) starts(ed *editor.Editor, n int) []int {
 	if !ed.Options.SoftWrap {
-		return []int{v.left}
+		return []int{v.Left}
 	}
-	return wrapStarts(ed.Buf.Line(n), ed.Options.TabSize, max(1, v.w-v.gutter(ed)-1))
+	return WrapStarts(ed.Buf.Line(n), ed.Options.TabSize, max(1, v.W-v.Gutter(ed)-1))
 }
 
 // rowAt is the row that screen column x is in.
@@ -49,7 +49,7 @@ func rowAt(starts []int, x int) int {
 }
 
 // step moves up or down by rows, and stops at the first and the last one.
-func (v *view) step(ed *editor.Editor, at row, rows int) row {
+func (v *View) step(ed *editor.Editor, at row, rows int) row {
 	at.line = max(0, min(at.line, ed.Buf.LineCount()-1))
 	last := len(v.starts(ed, at.line)) - 1
 	at.n = min(at.n, last)
@@ -69,22 +69,22 @@ func (v *view) step(ed *editor.Editor, at row, rows int) row {
 }
 
 // posIn is the position x columns into a row.
-func (v *view) posIn(ed *editor.Editor, at row, x int) buffer.Pos {
+func (v *View) posIn(ed *editor.Editor, at row, x int) buffer.Pos {
 	starts := v.starts(ed, at.line)
 	x += starts[at.n]
 	if at.n+1 < len(starts) {
 		x = min(x, starts[at.n+1]-1) // stay in this row
 	}
-	return buffer.Pos{Line: at.line, Col: colAt(ed.Buf.Line(at.line), x, ed.Options.TabSize)}
+	return buffer.Pos{Line: at.line, Col: ColAt(ed.Buf.Line(at.line), x, ed.Options.TabSize)}
 }
 
-// moveRows is the editor's MoveRows. Without wrapping it does nothing.
-func (v *view) moveRows(ed *editor.Editor, p buffer.Pos, goal, rows int) (buffer.Pos, int, bool) {
+// MoveRows is the editor's MoveRows. Without wrapping it does nothing.
+func (v *View) MoveRows(ed *editor.Editor, p buffer.Pos, goal, rows int) (buffer.Pos, int, bool) {
 	if !ed.Options.SoftWrap {
 		return p, goal, false
 	}
 	starts := v.starts(ed, p.Line)
-	x := displayCol(ed.Buf.Line(p.Line), p.Col, ed.Options.TabSize)
+	x := DisplayCol(ed.Buf.Line(p.Line), p.Col, ed.Options.TabSize)
 	at := row{p.Line, rowAt(starts, x)}
 	if goal < 0 {
 		goal = x - starts[at.n]

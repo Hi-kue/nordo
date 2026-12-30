@@ -1,8 +1,10 @@
-package main
+package cli_test
 
 import (
 	"strings"
 	"testing"
+
+	. "github.com/Hi-kue/nordo/internal/cli"
 )
 
 func TestParseArgs(t *testing.T) {
@@ -19,7 +21,7 @@ func TestParseArgs(t *testing.T) {
 		{"--wat", "", "", "--wat"},
 		{"a b", "", "", "one file"},
 	} {
-		mode, file, err := parseArgs(strings.Fields(c.args))
+		mode, file, err := ParseArgs(strings.Fields(c.args))
 		if c.err != "" {
 			if err == nil || !strings.Contains(err.Error(), c.err) {
 				t.Errorf("%q: error %v, want %q", c.args, err, c.err)

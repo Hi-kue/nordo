@@ -1,10 +1,12 @@
-package editor
+package editor_test
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	. "github.com/Hi-kue/nordo/internal/editor"
 )
 
 func TestParseKeep(t *testing.T) {

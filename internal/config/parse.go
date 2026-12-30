@@ -61,8 +61,18 @@ func parse(L *lua.LState, t *lua.LTable, main bool) (*section, error) {
 	return s, err
 }
 
+// OptionNames are all the options. The default config has to show each one.
+var OptionNames = []string{"tabsize", "tabstospaces", "autoindent", "line_numbers", "softwrap", "dashboard", "key_viewer",
+	"recovery", "remember_place", "project_config", "log_keep", "theme", "colors", "highlight"}
+
 func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 	return each(t, func(name string, v lua.LValue) error {
+		if name == "colours" {
+			name = "colors"
+		}
+		if !slices.Contains(OptionNames, name) {
+			return fmt.Errorf("unknown option %q", name)
+		}
 		set := func(fn func(*editor.Options)) error { s.options = append(s.options, fn); return nil }
 		switch name {
 		case "tabsize":
@@ -76,7 +86,7 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 				return fmt.Errorf(`options.theme must be "dark" or "light"`)
 			}
 			return set(func(o *editor.Options) { o.Theme = v.String() })
-		case "line_numbers", "autoindent", "tabstospaces", "key_viewer", "project_config", "softwrap", "recovery", "remember_place":
+		case "line_numbers", "autoindent", "tabstospaces", "key_viewer", "project_config", "softwrap", "recovery", "remember_place", "dashboard":
 			on, ok := v.(lua.LBool)
 			if !ok {
 				return fmt.Errorf("options.%s must be true or false", name)
@@ -87,10 +97,11 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 					"tabstospaces": &o.TabsToSpaces, "key_viewer": &o.KeyViewer,
 					"project_config": &o.ProjectConfig, "softwrap": &o.SoftWrap,
 					"recovery": &o.Recovery, "remember_place": &o.RememberPlace,
+					"dashboard": &o.Dashboard,
 				}[name]
 				*field = bool(on)
 			})
-		case "colors", "colours":
+		case "colors":
 			colors, err := parseColors(v)
 			if err != nil {
 				return err
@@ -120,7 +131,7 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 			}
 			return set(func(o *editor.Options) { o.LogKeep = v.String() })
 		}
-		return fmt.Errorf("unknown option %q", name)
+		return fmt.Errorf("option %q is not handled", name) // only if OptionNames is wrong
 	})
 }
 

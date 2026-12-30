@@ -1,4 +1,4 @@
-package editor
+package editor_test
 
 import (
 	"strings"
@@ -31,7 +31,7 @@ func TestNewlineKeepsIndent(t *testing.T) {
 	run(t, e, "line_end", "newline")
 	eq(t, e.Buf.String(), "\tab\n")
 	e = newEd("\tab\ncd")
-	e.selectRange(pos(0, 2), pos(1, 1))
+	e.SelectRange(pos(0, 2), pos(1, 1))
 	run(t, e, "newline")
 	eq(t, e.Buf.String(), "\ta\n\td")
 }
@@ -66,7 +66,7 @@ func TestTabInsertsWhatTheFileUses(t *testing.T) {
 
 func TestIndentSelection(t *testing.T) {
 	e := newEd("a\n\nbc\nd")
-	e.selectRange(pos(0, 0), pos(3, 0)) // line 3 is only touched at its start
+	e.SelectRange(pos(0, 0), pos(3, 0)) // line 3 is only touched at its start
 	run(t, e, "tab")
 	eq(t, e.Buf.String(), "\ta\n\n\tbc\nd")
 	from, to, ok := e.Selection()
@@ -79,7 +79,7 @@ func TestIndentSelection(t *testing.T) {
 	eq(t, e.Buf.String(), "a\n\nbc\nd")
 
 	e = newEd("abc")
-	e.selectRange(pos(0, 1), pos(0, 2))
+	e.SelectRange(pos(0, 1), pos(0, 2))
 	run(t, e, "tab")
 	eq(t, e.Buf.String(), "\tabc")
 	from, to, _ = e.Selection()

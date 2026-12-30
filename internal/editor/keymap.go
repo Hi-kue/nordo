@@ -15,7 +15,7 @@ type Binding struct {
 }
 
 // Keymap maps key names such as "ctrl-d" to bindings.
-type Keymap struct{ bindings map[string]Binding }
+type Keymap struct{ Bindings map[string]Binding }
 
 var modifiers = []string{"ctrl", "alt", "shift"}
 
@@ -59,22 +59,22 @@ func (m *Keymap) Bind(key string, b Binding) error {
 	if err != nil {
 		return err
 	}
-	m.bindings[key] = b
+	m.Bindings[key] = b
 	return nil
 }
 
 // Clone returns a copy that can be changed on its own.
-func (m *Keymap) Clone() *Keymap { return &Keymap{bindings: maps.Clone(m.bindings)} }
+func (m *Keymap) Clone() *Keymap { return &Keymap{Bindings: maps.Clone(m.Bindings)} }
 
 // Lookup finds the binding for a canonical key name.
 func (m *Keymap) Lookup(key string) (Binding, bool) {
-	b, ok := m.bindings[key]
+	b, ok := m.Bindings[key]
 	return b, ok
 }
 
 // DefaultKeymap returns the keys Nordo starts with, which follow micro's.
 func DefaultKeymap() *Keymap {
-	m := &Keymap{bindings: map[string]Binding{}}
+	m := &Keymap{Bindings: map[string]Binding{}}
 	for key, command := range map[string]string{
 		"ctrl-s": "save",
 		"ctrl-q": "quit",
@@ -142,7 +142,7 @@ func DefaultKeymap() *Keymap {
 		"shift-home":  "select_line_start",
 		"shift-end":   "select_line_end",
 	} {
-		m.bindings[key] = Binding{Command: command}
+		m.Bindings[key] = Binding{Command: command}
 	}
 	return m
 }

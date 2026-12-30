@@ -1,4 +1,5 @@
-package main
+// Package cli reads the command line.
+package cli
 
 import (
 	"errors"
@@ -6,7 +7,8 @@ import (
 	"strings"
 )
 
-const usage = `Nordo, a text editor for the terminal.
+// Usage is what --help prints.
+const Usage = `Nordo, a text editor for the terminal.
 
 Usage: nordo [--as-tedit | --as-gui] [file]
 
@@ -15,9 +17,9 @@ Usage: nordo [--as-tedit | --as-gui] [file]
   --help       show this message
 `
 
-// parseArgs reads the command line. The flag package would stop at the file
+// ParseArgs reads the command line. The flag package would stop at the file
 // name and miss a flag after it.
-func parseArgs(args []string) (mode, file string, err error) {
+func ParseArgs(args []string) (mode, file string, err error) {
 	var files []string
 	for i, arg := range args {
 		if arg == "--" {

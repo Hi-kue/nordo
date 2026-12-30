@@ -1,4 +1,4 @@
-package config
+package config_test
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
+	. "github.com/Hi-kue/nordo/internal/config"
 	"github.com/Hi-kue/nordo/internal/editor"
 )
 
@@ -60,7 +61,7 @@ func TestFindProject(t *testing.T) {
 	path := files(t, "return {}", "sub/x", "")
 	t.Chdir(filepath.Dir(path))
 	for _, file := range []string{"", "new.go", "sub/new.go"} {
-		if got := findProject(file, "none"); filepath.Base(got) != fileName || filepath.Base(filepath.Dir(got)) != filepath.Base(filepath.Dir(path)) {
+		if got := FindProject(file, "none"); filepath.Base(got) != FileName || filepath.Base(filepath.Dir(got)) != filepath.Base(filepath.Dir(path)) {
 			t.Errorf("%q: found %q", file, got)
 		}
 	}

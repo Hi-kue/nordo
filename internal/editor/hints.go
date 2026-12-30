@@ -11,13 +11,16 @@ type Hint struct{ Label, Does string }
 
 func (h Hint) String() string { return h.Label + ": " + h.Does }
 
-var descriptions = map[string]string{
+var Descriptions = map[string]string{
 	"save":              "Saves the file.",
 	"save_all":          "Saves the file.",
 	"save_force":        "Saves over outside changes.",
 	"quit":              "Closes the nordo editor.",
 	"quit_force":        "Closes without saving.",
 	"open":              "Opens another file.",
+	"new_file":          "Starts a new file.",
+	"open_project":      "Works in another folder.",
+	"open_config":       "Opens your config.",
 	"command_bar":       "Opens the command bar.",
 	"show_keys":         "Shows or hides this list.",
 	"undo":              "Undoes the last change.",
@@ -77,7 +80,7 @@ func (e *Editor) Hints() []Hint {
 		entries = append(entries, entry{Hint{label, does}, rank})
 	}
 	bound := map[string]bool{}
-	for key, b := range e.Keys.bindings {
+	for key, b := range e.Keys.Bindings {
 		rank := 4
 		switch {
 		case strings.HasPrefix(key, "ctrl-"):
@@ -115,7 +118,7 @@ func (e *Editor) describe(name string) string {
 	if e.IsMacro(name) {
 		return "Runs your " + name + " macro."
 	}
-	return cmp.Or(descriptions[name], "Runs "+name+".")
+	return cmp.Or(Descriptions[name], "Runs "+name+".")
 }
 
 // HintFor describes one key.

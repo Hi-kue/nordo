@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Hi-kue/nordo/internal/editor"
+	. "github.com/Hi-kue/nordo/internal/tui"
 )
 
 func needsSh(t *testing.T) {
@@ -99,12 +100,12 @@ func TestMacrosCannotUseTheDollarPrompt(t *testing.T) {
 }
 
 func TestTailKeepsTheEnd(t *testing.T) {
-	var w tail
-	for range 3 * maxOutput / 10 {
+	var w Tail
+	for range 3 * MaxOutput / 10 {
 		w.Write([]byte("123456789\n"))
 	}
 	w.Write([]byte("end"))
-	if n := len(w.String()); n > maxOutput || n < maxOutput/2 {
+	if n := len(w.String()); n > MaxOutput || n < MaxOutput/2 {
 		t.Errorf("kept %d bytes", n)
 	}
 	if !strings.HasPrefix(w.String(), "123456789\n") || !strings.HasSuffix(w.String(), "\nend") {
@@ -113,5 +114,5 @@ func TestTailKeepsTheEnd(t *testing.T) {
 }
 
 func TestWrap(t *testing.T) {
-	eq(t, strings.Join(wrap("abcdef\n\n日本語x\r\n10%\r100%\n", 4), "|"), "abcd|ef||日本|語x|100%")
+	eq(t, strings.Join(Wrap("abcdef\n\n日本語x\r\n10%\r100%\n", 4), "|"), "abcd|ef||日本|語x|100%")
 }

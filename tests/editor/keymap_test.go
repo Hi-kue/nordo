@@ -1,8 +1,10 @@
-package editor
+package editor_test
 
 import (
 	"strings"
 	"testing"
+
+	. "github.com/Hi-kue/nordo/internal/editor"
 )
 
 func TestParseKey(t *testing.T) {
@@ -37,7 +39,7 @@ func TestDefaultKeymap(t *testing.T) {
 		eq(t, ok, true)
 		eq(t, b.Command, want)
 	}
-	for key, b := range m.bindings {
+	for key, b := range m.Bindings {
 		if canon, err := ParseKey(key); err != nil || canon != key {
 			t.Fatalf("default key %q is not canonical: %v", key, err)
 		}
@@ -110,8 +112,8 @@ func TestHintFor(t *testing.T) {
 }
 
 func TestEveryCommandIsDescribed(t *testing.T) {
-	for name := range builtins {
-		if descriptions[name] == "" {
+	for name := range Builtins {
+		if Descriptions[name] == "" {
 			t.Errorf("no description for %s", name)
 		}
 	}

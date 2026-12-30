@@ -33,6 +33,7 @@ type Options struct {
 	Theme        string
 	Highlight    map[string][]string // groups to colour for each language, both named as in package syntax
 	LogKeep      string
+	Dashboard    bool             // show the start screen when there is no file
 	SoftWrap     bool             // show long lines on several rows
 	Colors       map[string]int32 // RGB, for names in ColorNames, instead of the theme's
 
@@ -95,7 +96,7 @@ type Editor struct {
 // New returns an editor for buf with the default keys and options.
 func New(buf *buffer.Buffer) *Editor {
 	e := &Editor{
-		Options:  Options{TabSize: 4, AutoIndent: true, LineNumbers: true, KeyViewer: true, Recovery: true, RememberPlace: true, Theme: "dark", LogKeep: "1d"},
+		Options:  Options{TabSize: 4, AutoIndent: true, LineNumbers: true, KeyViewer: true, Dashboard: true, Recovery: true, RememberPlace: true, Theme: "dark", LogKeep: "1d"},
 		Keys:     DefaultKeymap(),
 		PageSize: 20,
 		StateDir: DefaultStateDir(),
@@ -105,7 +106,7 @@ func New(buf *buffer.Buffer) *Editor {
 		macros:   map[string]Macro{},
 		hooks:    map[string][]func(){},
 	}
-	for name, c := range builtins {
+	for name, c := range Builtins {
 		e.commands[name] = c
 	}
 	e.setBuffer(buf)
@@ -246,7 +247,7 @@ func (e *Editor) MoveTo(p buffer.Pos, extend bool) {
 	e.typing, e.goalCol = false, -1
 }
 
-func (e *Editor) selectRange(from, to buffer.Pos) {
+func (e *Editor) SelectRange(from, to buffer.Pos) {
 	e.MoveTo(from, false)
 	e.MoveTo(to, true)
 }

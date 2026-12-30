@@ -6,18 +6,18 @@ import (
 	"github.com/gdamore/tcell/v3"
 )
 
-// keyTty lets tcell see Ctrl-Backspace on terminals that send the old code
+// KeyTty lets tcell see Ctrl-Backspace on terminals that send the old code
 // for it, which tcell would report as a plain Backspace. It swaps the code for
 // the one that newer terminals send.
 //
 // shortcut: a few old terminals send this code for Backspace itself. There,
 // set ["ctrl-backspace"] = "backspace" in the config.
-type keyTty struct {
+type KeyTty struct {
 	tcell.Tty
 	pending []byte
 }
 
-func (t *keyTty) Read(p []byte) (int, error) {
+func (t *KeyTty) Read(p []byte) (int, error) {
 	if len(t.pending) == 0 {
 		n, err := t.Tty.Read(p)
 		if err != nil || bytes.IndexByte(p[:n], '\b') < 0 {

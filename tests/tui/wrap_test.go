@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/editor"
+	. "github.com/Hi-kue/nordo/internal/tui"
 )
 
 func TestWrapStarts(t *testing.T) {
@@ -25,7 +26,7 @@ func TestWrapStarts(t *testing.T) {
 		{"日本", 1, "[0 2]"}, // wider than the screen
 		{"\tx\ty", 6, "[0 4]"},
 	} {
-		if got := fmt.Sprint(wrapStarts(c.line, 4, c.w)); got != c.want {
+		if got := fmt.Sprint(WrapStarts(c.line, 4, c.w)); got != c.want {
 			t.Errorf("%q in %d: got %s, want %s", c.line, c.w, got, c.want)
 		}
 	}
@@ -35,9 +36,9 @@ func TestWrappedView(t *testing.T) {
 	// 10 columns: 5 for the line numbers, 4 for text and 1 spare.
 	ed := editor.New(buffer.New("abcdefghij\nx\nlmnopq"))
 	ed.Options.SoftWrap = true
-	v := view{w: 10, h: 4} // 3 rows of text
+	v := View{W: 10, H: 4} // 3 rows of text
 	down := func(from buffer.Pos, rows int) buffer.Pos {
-		p, _, ok := v.moveRows(ed, from, -1, rows)
+		p, _, ok := v.MoveRows(ed, from, -1, rows)
 		eq(t, ok, true)
 		return p
 	}
@@ -50,25 +51,25 @@ func TestWrappedView(t *testing.T) {
 	eq(t, down(buffer.Pos{Col: 5}, 99), buffer.Pos{Line: 2, Col: 5})
 
 	ed.MoveTo(buffer.Pos{Line: 1}, false) // the fourth row
-	v.follow(ed)
-	eq(t, v.top, 0)
-	eq(t, v.topRow, 1)
-	eq(t, v.posAt(ed, 6, 0), buffer.Pos{Col: 5})
-	eq(t, v.posAt(ed, 9, 0), buffer.Pos{Col: 7}) // past the row's end, but on it
-	eq(t, v.posAt(ed, 5, 2), buffer.Pos{Line: 1})
-	v.scroll(ed, 1)
-	eq(t, v.topRow, 2)
-	v.scroll(ed, 99)
-	eq(t, v.top, 2)
-	eq(t, v.posAt(ed, 9, 2), ed.Buf.End())
-	v.scroll(ed, -99)
-	eq(t, v.top+v.topRow, 0)
+	v.Follow(ed)
+	eq(t, v.Top, 0)
+	eq(t, v.TopRow, 1)
+	eq(t, v.PosAt(ed, 6, 0), buffer.Pos{Col: 5})
+	eq(t, v.PosAt(ed, 9, 0), buffer.Pos{Col: 7}) // past the row's end, but on it
+	eq(t, v.PosAt(ed, 5, 2), buffer.Pos{Line: 1})
+	v.Scroll(ed, 1)
+	eq(t, v.TopRow, 2)
+	v.Scroll(ed, 99)
+	eq(t, v.Top, 2)
+	eq(t, v.PosAt(ed, 9, 2), ed.Buf.End())
+	v.Scroll(ed, -99)
+	eq(t, v.Top+v.TopRow, 0)
 	ed.Options.SoftWrap = false
-	v.scroll(ed, 1)
-	eq(t, v.top, 1)
-	v = view{w: 1, h: 1} // must not panic
+	v.Scroll(ed, 1)
+	eq(t, v.Top, 1)
+	v = View{W: 1, H: 1} // must not panic
 	ed.Options.SoftWrap = true
-	v.follow(ed)
+	v.Follow(ed)
 }
 
 func TestWrapOnScreen(t *testing.T) {

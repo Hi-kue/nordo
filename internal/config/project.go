@@ -12,7 +12,7 @@ import (
 	"github.com/Hi-kue/nordo/internal/luaapi"
 )
 
-const fileName = "nordo.cfg.lua"
+const FileName = "nordo.cfg.lua"
 
 // FollowProjects makes the nearest nordo.cfg.lua above the open file win over
 // the global one, if the global one asks for that. Call it after Attach.
@@ -23,7 +23,7 @@ func FollowProjects(ed *editor.Editor, global string) error {
 	options, keys := ed.Options, ed.Keys
 	apply := func() error {
 		ed.Options, ed.Keys = options, keys
-		path := findProject(ed.Buf.Path(), global)
+		path := FindProject(ed.Buf.Path(), global)
 		if path == "" {
 			return nil
 		}
@@ -49,16 +49,16 @@ func FollowProjects(ed *editor.Editor, global string) error {
 	return apply()
 }
 
-// findProject looks in the folder of the open file, or the working folder if
+// FindProject looks in the folder of the open file, or the working folder if
 // there is none, and then in those above it.
-func findProject(file, global string) string {
+func FindProject(file, global string) string {
 	file, err := filepath.Abs(cmp.Or(file, "untitled"))
 	if err != nil {
 		return ""
 	}
 	skip, _ := os.Stat(global)
 	for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
-		path := filepath.Join(dir, fileName)
+		path := filepath.Join(dir, FileName)
 		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && !os.SameFile(info, skip) {
 			return path
 		}

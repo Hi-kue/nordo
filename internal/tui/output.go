@@ -39,7 +39,7 @@ func (a *app) askedShell(command string) error {
 		note = " | ran without your unsaved changes"
 	}
 	return a.background(title, func(ctx context.Context) func() {
-		var out tail
+		var out Tail
 		err := editor.RunShell(ctx, command, &out)
 		return func() {
 			result := "done"
@@ -52,7 +52,7 @@ func (a *app) askedShell(command string) error {
 			if strings.TrimSpace(text) == "" {
 				text = "(no output)"
 			}
-			a.output = &output{title: fit(title, min(width(title), 50)) + " | " + result + note, text: text}
+			a.output = &output{title: fit(title, min(Width(title), 50)) + " | " + result + note, text: text}
 			a.resize()
 			a.scrollOutput(len(a.output.lines))
 		}
@@ -61,23 +61,23 @@ func (a *app) askedShell(command string) error {
 
 // layout wraps the output for the screen and gives it its rows.
 func (a *app) layout() {
-	a.view.pane = 0
+	a.view.Pane = 0
 	if o := a.output; o != nil {
-		o.lines = wrap(o.text, max(1, a.view.w-2))
-		a.view.pane = min(1+len(o.lines), 1+maxOutputRows, a.view.h/2)
+		o.lines = Wrap(o.text, max(1, a.view.W-2))
+		a.view.Pane = min(1+len(o.lines), 1+maxOutputRows, a.view.H/2)
 		a.scrollOutput(0)
 	}
 }
 
 func (a *app) scrollOutput(lines int) {
 	o := a.output
-	o.top = max(0, min(o.top+lines, len(o.lines)-a.view.pane+1))
+	o.top = max(0, min(o.top+lines, len(o.lines)-a.view.Pane+1))
 }
 
 // outputKey closes or scrolls the output, and reports whether key was for
 // that. All other keys keep working on the text.
 func (a *app) outputKey(key string) bool {
-	page := a.view.pane - 1
+	page := a.view.Pane - 1
 	switch {
 	case key == "escape" && a.stop == nil:
 		a.output = nil
@@ -92,9 +92,9 @@ func (a *app) outputKey(key string) bool {
 	return true
 }
 
-func (a *app) drawOutput(th theme) {
-	o, rows := a.output, a.view.pane-1
-	y := a.view.h - 1 - a.view.pane
+func (a *app) drawOutput(th Theme) {
+	o, rows := a.output, a.view.Pane-1
+	y := a.view.H - 1 - a.view.Pane
 	if o == nil || rows < 0 || y < 0 {
 		return
 	}
@@ -102,21 +102,21 @@ func (a *app) drawOutput(th theme) {
 	if len(o.lines) > rows {
 		help = fmt.Sprintf("%d-%d of %d, PageUp/PageDown | ", o.top+1, o.top+rows, len(o.lines)) + help
 	}
-	a.scr.FillArea(0, y, a.view.w, 1, ' ', th.status)
-	edge := max(0, a.view.w-width(help))
-	a.put(1, y, o.title, th.status, edge-1)
-	a.put(edge, y, help, th.prompt, a.view.w)
+	a.scr.FillArea(0, y, a.view.W, 1, ' ', th.Status)
+	edge := max(0, a.view.W-Width(help))
+	a.put(1, y, o.title, th.Status, edge-1)
+	a.put(edge, y, help, th.Prompt, a.view.W)
 	for i := range rows {
-		a.scr.FillArea(0, y+1+i, a.view.w, 1, ' ', th.line)
-		a.put(1, y+1+i, o.lines[o.top+i], th.line, a.view.w)
+		a.scr.FillArea(0, y+1+i, a.view.W, 1, ' ', th.Line)
+		a.put(1, y+1+i, o.lines[o.top+i], th.Line, a.view.W)
 	}
 }
 
 // Programs colour their output with these codes.
 var escapeCodes = regexp.MustCompile(`\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[@-Z\\-_])`)
 
-// wrap splits text into lines that are at most w columns wide.
-func wrap(text string, w int) []string {
+// Wrap splits text into lines that are at most w columns wide.
+func Wrap(text string, w int) []string {
 	text = escapeCodes.ReplaceAllString(text, "")
 	text = strings.NewReplacer("\r\n", "\n", "\t", "    ").Replace(text)
 	var lines []string
@@ -126,9 +126,9 @@ func wrap(text string, w int) []string {
 		line = line[strings.LastIndexByte(line, '\r')+1:]
 		for {
 			cut := len(line)
-			eachCell(line, 1, func(c cell) bool {
-				if c.x+c.w > w && c.col > 0 {
-					cut = buffer.ByteCol(line, c.col)
+			EachCell(line, 1, func(c Cell) bool {
+				if c.X+c.W > w && c.Col > 0 {
+					cut = buffer.ByteCol(line, c.Col)
 					return false
 				}
 				return true
@@ -142,18 +142,18 @@ func wrap(text string, w int) []string {
 	return lines
 }
 
-const maxOutput = 1 << 20
+const MaxOutput = 1 << 20
 
-// tail keeps the end of what is written to it, from the start of a line.
-type tail struct{ b []byte }
+// Tail keeps the end of what is written to it, from the start of a line.
+type Tail struct{ b []byte }
 
-func (t *tail) Write(p []byte) (int, error) {
+func (t *Tail) Write(p []byte) (int, error) {
 	t.b = append(t.b, p...)
-	if len(t.b) > maxOutput {
-		rest := t.b[len(t.b)-maxOutput*3/4:]
+	if len(t.b) > MaxOutput {
+		rest := t.b[len(t.b)-MaxOutput*3/4:]
 		t.b = append([]byte(nil), rest[bytes.IndexByte(rest, '\n')+1:]...)
 	}
 	return len(p), nil
 }
 
-func (t *tail) String() string { return strings.ToValidUTF8(string(t.b), "�") }
+func (t *Tail) String() string { return strings.ToValidUTF8(string(t.b), "�") }

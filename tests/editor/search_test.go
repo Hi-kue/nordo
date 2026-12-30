@@ -1,10 +1,11 @@
-package editor
+package editor_test
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
+	. "github.com/Hi-kue/nordo/internal/editor"
 )
 
 func TestFindCountsAndMarksMatches(t *testing.T) {

@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -9,18 +9,20 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	. "github.com/Hi-kue/nordo/internal/tui"
 )
 
 // fakeClipboard is a file, so that tests leave the real clipboard alone.
-func fakeClipboard(t *testing.T) (clipboard, string) {
+func fakeClipboard(t *testing.T) (Clipboard, string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("uses sh")
 	}
 	path := filepath.Join(t.TempDir(), "clip")
-	return clipboard{
-		copy:  []string{"sh", "-c", "cat > '" + path + "'"},
-		paste: []string{"cat", path},
+	return Clipboard{
+		Copy:  []string{"sh", "-c", "cat > '" + path + "'"},
+		Paste: []string{"cat", path},
 	}, path
 }
 
@@ -42,7 +44,7 @@ func TestCopyAndPasteWithOtherApps(t *testing.T) {
 }
 
 func TestBrokenClipboardToolFallsBack(t *testing.T) {
-	s := startWith(t, clipboard{copy: []string{"false"}, paste: []string{"no-such-tool"}}, "line")
+	s := startWith(t, Clipboard{Copy: []string{"false"}, Paste: []string{"no-such-tool"}}, "line")
 	s.keys(ctrlC)
 	s.wait("terminal clipboard", func() bool { return string(s.term.Backend().GetClipboard()) == "line\n" })
 	s.keys(ctrlV, ctrlS)
@@ -52,11 +54,11 @@ func TestBrokenClipboardToolFallsBack(t *testing.T) {
 }
 
 func TestHungClipboardToolGivesUp(t *testing.T) {
-	old := clipboardTimeout
-	clipboardTimeout = 100 * time.Millisecond
-	defer func() { clipboardTimeout = old }()
+	old := ClipboardTimeout
+	ClipboardTimeout = 100 * time.Millisecond
+	defer func() { ClipboardTimeout = old }()
 	start := time.Now()
-	_, ok := clipboard{paste: []string{"sleep", "5"}}.read()
+	_, ok := Clipboard{Paste: []string{"sleep", "5"}}.Read()
 	eq(t, ok, false)
 	if time.Since(start) > 2*time.Second {
 		t.Fatal("waited too long")
@@ -77,8 +79,8 @@ func TestFindClipboard(t *testing.T) {
 			return func(s string) bool { return slices.Contains(strings.Fields(list), s) }
 		}
 		got := ""
-		if clip := findClipboard(c.goos, has(c.env), has(c.tools)); len(clip.copy) > 0 {
-			got = clip.copy[0]
+		if clip := FindClipboard(c.goos, has(c.env), has(c.tools)); len(clip.Copy) > 0 {
+			got = clip.Copy[0]
 		}
 		if got != c.want {
 			t.Errorf("%+v: got %q", c, got)
@@ -93,11 +95,11 @@ func TestMacClipboardKeepsUnicode(t *testing.T) {
 	}
 	t.Setenv("LANG", "")
 	t.Setenv("LC_ALL", "C")
-	clip := findClipboard("darwin", func(string) bool { return false }, func(string) bool { return true })
-	clip.copy = append(clip.copy, "-pboard", "ruler")
-	clip.paste = append(clip.paste, "-pboard", "ruler")
-	eq(t, clip.write("héllo 😀 日本\n"), true)
-	got, ok := clip.read()
+	clip := FindClipboard("darwin", func(string) bool { return false }, func(string) bool { return true })
+	clip.Copy = append(clip.Copy, "-pboard", "ruler")
+	clip.Paste = append(clip.Paste, "-pboard", "ruler")
+	eq(t, clip.Write("héllo 😀 日本\n"), true)
+	got, ok := clip.Read()
 	eq(t, ok, true)
 	eq(t, got, "héllo 😀 日本\n")
 }

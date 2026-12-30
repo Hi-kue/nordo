@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
+	. "github.com/Hi-kue/nordo/internal/state"
 )
 
 func TestBackups(t *testing.T) {
@@ -38,7 +39,7 @@ func TestBackups(t *testing.T) {
 	if len(b.Others("x.txt")) != 0 {
 		t.Fatal("still there")
 	}
-	os.WriteFile(filepath.Join(dir, "recovery", key("x.txt")+"-zz"), []byte("not a backup"), 0o600)
+	os.WriteFile(filepath.Join(dir, "recovery", Key("x.txt")+"-zz"), []byte("not a backup"), 0o600)
 	if len(b.Others("x.txt")) != 0 {
 		t.Fatal("read a broken file")
 	}
@@ -49,8 +50,8 @@ func TestPlaces(t *testing.T) {
 	if _, ok := Place(dir, "a"); ok {
 		t.Fatal("nothing is known yet")
 	}
-	for i := range maxPlaces + 5 {
-		if i%100 != 0 && i > 10 && i < maxPlaces-10 {
+	for i := range MaxPlaces + 5 {
+		if i%100 != 0 && i > 10 && i < MaxPlaces-10 {
 			continue // enough to test the order
 		}
 		if err := SetPlace(dir, fmt.Sprint(i), buffer.Pos{Line: i, Col: 1}); err != nil {
@@ -61,9 +62,12 @@ func TestPlaces(t *testing.T) {
 	if p, ok := Place(dir, "3"); !ok || p != (buffer.Pos{Line: 7}) {
 		t.Fatalf("got %v %v", p, ok)
 	}
-	SetPlace(dir, "3", buffer.Pos{}) // the start isn't worth remembering
-	if _, ok := Place(dir, "3"); ok {
-		t.Fatal("still there")
+	real := filepath.Join(t.TempDir(), "real")
+	os.WriteFile(real, nil, 0o600)
+	SetPlace(dir, real, buffer.Pos{}) // the start counts, for the recent files
+	SetPlace(dir, "gone", buffer.Pos{})
+	if got := Recent(dir, 5); len(got) != 1 || got[0] != real {
+		t.Fatalf("got %v", got)
 	}
 	os.WriteFile(filepath.Join(dir, "places.json"), []byte("{oops"), 0o600)
 	if err := SetPlace(dir, "a", buffer.Pos{Line: 1}); err != nil {
@@ -75,12 +79,12 @@ func TestPlaces(t *testing.T) {
 }
 
 func TestPlacesForgetsTheOldest(t *testing.T) {
-	var ps []place
-	for i := range maxPlaces {
-		ps = append(ps, place{Path: fmt.Sprint(i)})
+	var ps []Remembered
+	for i := range MaxPlaces {
+		ps = append(ps, Remembered{Path: fmt.Sprint(i)})
 	}
-	ps = put(ps, place{Path: "new", Line: 1})
-	if len(ps) != maxPlaces || ps[0].Path != "1" || ps[len(ps)-1].Path != "new" {
+	ps = Put(ps, Remembered{Path: "new", Line: 1})
+	if len(ps) != MaxPlaces || ps[0].Path != "1" || ps[len(ps)-1].Path != "new" {
 		t.Fatalf("%d, %v, %v", len(ps), ps[0], ps[len(ps)-1])
 	}
 }
