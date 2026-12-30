@@ -28,7 +28,7 @@ type session struct {
 const (
 	ctrlC, ctrlE, ctrlF, ctrlO = "\x03", "\x05", "\x06", "\x0f"
 	ctrlQ, ctrlS, ctrlV, ctrlZ = "\x11", "\x13", "\x16", "\x1a"
-	esc, enter                 = "\x1b", "\r"
+	esc, enter, ctrlSpace      = "\x1b", "\r", "\x00"
 )
 
 func start(t *testing.T, text string, setup ...func(*editor.Editor)) *session {
@@ -281,6 +281,76 @@ func TestMacroRunsWithoutBlockingTyping(t *testing.T) {
 	s.see(9, "running hang")
 	s.keys(ctrlQ) // quitting doesn't wait for it
 	s.exits()
+}
+
+func (s *session) screen() string {
+	var rows []string
+	for y := range 10 {
+		rows = append(rows, s.row(y))
+	}
+	return strings.Join(rows, "\n")
+}
+
+func TestCtrlSpaceShowsTheKeys(t *testing.T) {
+	s := start(t, "")
+	shown := func() bool { return strings.Contains(s.screen(), "╯") }
+	s.keys("a", " ", "b", " ") // a plain space only types
+	s.see(0, "a b ")
+	eq(t, shown(), false)
+
+	s.keys(ctrlSpace)
+	s.wait("the box", shown)
+	eq(t, strings.Contains(s.screen(), "CTRL+A: Selects everything."), true)
+	eq(t, strings.HasSuffix(strings.TrimRight(s.row(8), " "), "╯"), true) // bottom right
+	s.keys(ctrlSpace)                                                     // and again closes it
+	s.wait("closed", func() bool { return !shown() })
+	s.keys("\x1b[32;5u") // how newer terminals send it
+	s.wait("the box", shown)
+
+	// Arrows and the wheel scroll the box, not the text, and stop at its ends.
+	s.keys("\x1b[B")
+	s.wait("scrolled", func() bool { return !strings.Contains(s.screen(), "CTRL+A:") })
+	s.keys("\x1b[A", "\x1b[A")
+	s.wait("scrolled back", func() bool { return strings.Contains(s.screen(), "CTRL+A:") })
+	s.keys("\x1b[<65;5;5M")
+	s.wait("wheel", func() bool { return !strings.Contains(s.screen(), "CTRL+A:") })
+	for range 20 {
+		s.keys("\x1b[6~")
+	}
+	s.wait("the end", func() bool { return strings.Contains(s.screen(), "UP: Moves up one line.") })
+
+	s.keys("c") // closes it and still types
+	s.see(0, "a b c")
+	eq(t, shown(), false)
+	s.keys(" ", ctrlE, "show_keys", enter)
+	s.wait("the box, from the top", func() bool { return strings.Contains(s.screen(), "CTRL+A:") })
+	s.keys(esc)
+	eq(t, shown(), false)
+	s.keys(ctrlS)
+	s.file("a b c ")
+	s.keys(ctrlQ)
+	s.exits()
+}
+
+func TestKeyBoxIsSmallAndFitsAnyScreen(t *testing.T) {
+	ed := editor.New(buffer.New(""))
+	ed.AddMacro(editor.Macro{Name: strings.Repeat("long😀", 30), Steps: []editor.Step{{Cmd: "save"}}})
+	hints := ed.Hints()
+	for w := range 130 {
+		for h := range 50 {
+			for _, top := range []int{0, 7, len(hints)} {
+				rows := keyBox(hints, top, w, h)
+				if len(rows) > min(h, boxRows+2) {
+					t.Fatalf("%dx%d: %d rows", w, h, len(rows))
+				}
+				for _, r := range rows {
+					if n := width(r); n > min(w, boxWidth) || n != width(rows[0]) {
+						t.Fatalf("%dx%d: row of %d in %q", w, h, n, rows)
+					}
+				}
+			}
+		}
+	}
 }
 
 func TestTinyAndResizedScreens(t *testing.T) {

@@ -116,9 +116,11 @@ saves the file, then runs two shell commands.
 | Ctrl-O                   | Open a file        | Ctrl-A | Select All       |
 | Ctrl-Z / Ctrl-Y          | Undo / redo        | Ctrl-D | Duplicate Line   |
 | Ctrl-C / Ctrl-X / Ctrl-V | Copy / cut / paste | Ctrl-K | Cut Line         |
-|                          |                    | Ctrl-E | Open Command Bar |
+| Ctrl-Space               | Show all keys      | Ctrl-E | Open Command Bar |
 
-These follow micro's defaults, and you can change any of them in `keys`.
+These follow micro's defaults, and you can change any of them in `keys`. To see every key and command while
+you edit, press Ctrl-Space: a box opens at the bottom right. The up and down arrows or the mouse wheel
+scroll it, and any other key closes it.
 
 ## Built With
 

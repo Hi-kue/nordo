@@ -1,0 +1,121 @@
+package editor
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+)
+
+// Hint is one line of help: "CTRL+Q: Closes the nordo editor."
+type Hint struct{ Label, Does string }
+
+func (h Hint) String() string { return h.Label + ": " + h.Does }
+
+var descriptions = map[string]string{
+	"save":              "Saves the file.",
+	"save_all":          "Saves the file.",
+	"save_force":        "Saves over outside changes.",
+	"quit":              "Closes the nordo editor.",
+	"quit_force":        "Closes without saving.",
+	"open":              "Opens another file.",
+	"command_bar":       "Opens the command bar.",
+	"show_keys":         "Shows or hides this list.",
+	"undo":              "Undoes the last change.",
+	"redo":              "Redoes what you undid.",
+	"copy":              "Copies the selection or line.",
+	"cut":               "Cuts the selection or line.",
+	"paste":             "Pastes what you copied.",
+	"select_all":        "Selects everything.",
+	"duplicate_line":    "Duplicates the line.",
+	"cut_line":          "Cuts the line.",
+	"newline":           "Starts a new line.",
+	"tab":               "Inserts a tab.",
+	"backspace":         "Deletes to the left.",
+	"delete":            "Deletes to the right.",
+	"find":              "Finds text.",
+	"find_next":         "Goes to the next match.",
+	"cursor_left":       "Moves one character left.",
+	"cursor_right":      "Moves one character right.",
+	"cursor_up":         "Moves up one line.",
+	"cursor_down":       "Moves down one line.",
+	"page_up":           "Moves up one page.",
+	"page_down":         "Moves down one page.",
+	"line_start":        "Goes to the line's start.",
+	"line_end":          "Goes to the line's end.",
+	"file_start":        "Goes to the file's start.",
+	"file_end":          "Goes to the file's end.",
+	"select_left":       "Selects one character left.",
+	"select_right":      "Selects one character right.",
+	"select_up":         "Selects up one line.",
+	"select_down":       "Selects down one line.",
+	"select_line_start": "Selects to the line's start.",
+	"select_line_end":   "Selects to the line's end.",
+}
+
+// Hints lists everything the user can run, the most useful first: shortcuts,
+// then macros and commands without a key, by the name to type in the command
+// bar, then plain keys such as arrows.
+func (e *Editor) Hints() []Hint {
+	type entry struct {
+		Hint
+		rank int
+	}
+	var entries []entry
+	add := func(rank int, label, does string) {
+		entries = append(entries, entry{Hint{label, does}, rank})
+	}
+	describe := func(name string) string {
+		if e.isMacro(name) {
+			return "Runs your " + name + " macro."
+		}
+		return cmp.Or(descriptions[name], "Runs "+name+".")
+	}
+
+	bound := map[string]bool{}
+	for key, b := range e.Keys.bindings {
+		rank := 4
+		switch {
+		case strings.HasPrefix(key, "ctrl-"):
+			rank = 0
+		case strings.HasPrefix(key, "alt-"):
+			rank = 1
+		case strings.HasPrefix(key, "shift-"):
+			rank = 3
+		}
+		if b.Fn != nil {
+			add(rank, keyLabel(key), "Runs a function from your config.")
+			continue
+		}
+		bound[b.Command] = true
+		add(rank, keyLabel(key), describe(b.Command))
+	}
+	for name := range e.macros {
+		if !bound[name] {
+			add(2, name, describe(name))
+		}
+	}
+	for name := range e.commands {
+		if !bound[name] {
+			add(2, name, describe(name))
+		}
+	}
+	slices.SortFunc(entries, func(a, b entry) int {
+		return cmp.Or(a.rank-b.rank, cmp.Compare(a.Label, b.Label))
+	})
+	hints := make([]Hint, len(entries))
+	for i, entry := range entries {
+		hints[i] = entry.Hint
+	}
+	return hints
+}
+
+// keyLabel writes "ctrl-q" as "CTRL+Q".
+func keyLabel(key string) string {
+	label := ""
+	for _, m := range modifiers {
+		if rest, ok := strings.CutPrefix(key, m+"-"); ok {
+			label, key = label+strings.ToUpper(m)+"+", rest
+		}
+	}
+	return label + strings.ToUpper(key)
+}

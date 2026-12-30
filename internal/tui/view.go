@@ -192,6 +192,9 @@ func (a *app) draw() {
 			a.scr.ShowCursor(gutter+x, y)
 		}
 	}
+	if a.showKeys {
+		a.drawKeys(th)
+	}
 	a.drawStatus(th)
 	a.scr.Show()
 }

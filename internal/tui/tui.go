@@ -25,6 +25,9 @@ type app struct {
 	pasted   strings.Builder
 	copied   string // what the system clipboard was last given
 
+	showKeys bool
+	keysTop  int // first hint shown
+
 	// Macros run on their own goroutine. Anything of theirs that touches the
 	// editor comes back to the event loop through calls.
 	calls   chan func()
@@ -53,6 +56,7 @@ func run(scr tcell.Screen, ed *editor.Editor) error {
 	ed.Register("command_bar", func(*editor.Editor) error { a.askCommand(); return nil })
 	ed.Register("open", func(*editor.Editor) error { a.askOpen(); return nil })
 	ed.Register("find", func(*editor.Editor) error { a.askFind(); return nil })
+	ed.Register("show_keys", func(*editor.Editor) error { a.showKeys = true; return nil })
 	defer func() {
 		close(a.closed)
 		if a.stop != nil {
@@ -120,6 +124,10 @@ func (a *app) handle(ev tcell.Event) {
 }
 
 func (a *app) key(key, text string) {
+	if a.showKeys && a.keysKey(key) {
+		return
+	}
+	a.hideKeys()
 	a.ed.Message = ""
 	defer func() { a.view.follow(a.ed) }()
 	if a.prompt != nil {
@@ -157,6 +165,7 @@ func (a *app) addPaste(key, text string) {
 func (a *app) endPaste() {
 	text := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(a.pasted.String())
 	a.pasted.Reset()
+	a.hideKeys()
 	if a.prompt != nil {
 		a.promptText(text)
 		return
@@ -167,6 +176,17 @@ func (a *app) endPaste() {
 
 func (a *app) mouse(ev *tcell.EventMouse) {
 	x, y := ev.Position()
+	wheel := ev.Buttons() & (tcell.WheelUp | tcell.WheelDown)
+	switch {
+	case a.showKeys && wheel == tcell.WheelUp:
+		a.scrollKeys(-3)
+		return
+	case a.showKeys && wheel == tcell.WheelDown:
+		a.scrollKeys(3)
+		return
+	case ev.Buttons() != tcell.ButtonNone:
+		a.hideKeys()
+	}
 	switch buttons := ev.Buttons(); {
 	case buttons&tcell.WheelUp != 0:
 		a.view.scroll(a.ed, -3)

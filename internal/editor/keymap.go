@@ -87,6 +87,8 @@ func DefaultKeymap() *Keymap {
 		"ctrl-f": "find",
 		"ctrl-n": "find_next",
 
+		"ctrl-space": "show_keys",
+
 		"enter":     "newline",
 		"tab":       "tab",
 		"backspace": "backspace",

@@ -19,9 +19,10 @@ var builtins = map[string]Command{
 	"quit":       quit,
 	"quit_force": quitForce,
 
-	// These need to ask for something, so a frontend replaces them.
+	// These need a screen, so a frontend replaces them.
 	"open":        needsFrontend,
 	"command_bar": needsFrontend,
+	"show_keys":   needsFrontend,
 
 	"undo":           undo,
 	"redo":           redo,

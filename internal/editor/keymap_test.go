@@ -1,6 +1,9 @@
 package editor
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseKey(t *testing.T) {
 	for in, want := range map[string]string{
@@ -26,7 +29,7 @@ func TestDefaultKeymap(t *testing.T) {
 	for key, want := range map[string]string{
 		"ctrl-s": "save", "ctrl-q": "quit", "ctrl-o": "open", "ctrl-z": "undo", "ctrl-y": "redo",
 		"ctrl-c": "copy", "ctrl-x": "cut", "ctrl-v": "paste", "ctrl-f": "find", "ctrl-n": "find_next",
-		"ctrl-a": "select_all", "ctrl-d": "duplicate_line", "ctrl-k": "cut_line", "ctrl-e": "command_bar",
+		"ctrl-a": "select_all", "ctrl-d": "duplicate_line", "ctrl-k": "cut_line", "ctrl-e": "command_bar", "ctrl-space": "show_keys",
 		"shift-left": "select_left", "shift-right": "select_right", "shift-up": "select_up", "shift-down": "select_down",
 	} {
 		b, ok := m.Lookup(key)
@@ -57,5 +60,50 @@ func TestBindOverridesDefault(t *testing.T) {
 	eq(t, handled, false)
 	if e.Keys.Bind("nope-x", Binding{Command: "save"}) == nil {
 		t.Fatal("want an error")
+	}
+}
+
+func TestHints(t *testing.T) {
+	e := newEd("")
+	e.AddMacro(Macro{Name: "clean-up", Steps: []Step{{Cmd: "save"}}})
+	e.AddMacro(Macro{Name: "bound", Steps: []Step{{Cmd: "save"}}})
+	e.Keys.Bind("alt-b", Binding{Command: "bound"})
+	e.Keys.Bind("alt-f", Binding{Fn: func() error { return nil }})
+	e.Keys.Bind("ctrl--", Binding{Command: "undo"})
+	at := map[string]int{}
+	hints := e.Hints()
+	for i, h := range hints {
+		at[h.String()] = i
+	}
+	eq(t, len(at), len(hints)) // no repeats
+	last := -1
+	for _, want := range []string{
+		"CTRL+-: Undoes the last change.",
+		"CTRL+Q: Closes the nordo editor.",
+		"ALT+B: Runs your bound macro.",
+		"ALT+F: Runs a function from your config.",
+		"clean-up: Runs your clean-up macro.",
+		"quit_force: Closes without saving.",
+		"SHIFT+LEFT: Selects one character left.",
+		"LEFT: Moves one character left.",
+	} {
+		i, ok := at[want]
+		if !ok || i < last {
+			t.Fatalf("%q is missing or out of order in %v", want, hints)
+		}
+		last = i
+	}
+	for _, h := range hints {
+		if strings.HasPrefix(h.Label, "save:") {
+			t.Fatal("save has a key, so it should not be listed by name")
+		}
+	}
+}
+
+func TestEveryCommandIsDescribed(t *testing.T) {
+	for name := range builtins {
+		if descriptions[name] == "" {
+			t.Errorf("no description for %s", name)
+		}
 	}
 }
