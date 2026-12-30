@@ -582,13 +582,13 @@ func TestTinyAndResizedScreens(t *testing.T) {
 }
 
 func TestSaveAsAsksBeforeOverwriting(t *testing.T) {
-	t.Chdir(t.TempDir())
-	taken := "taken" // short, so that the whole question fits
+	// Long, as the question has to fit whatever the path is.
+	taken := filepath.Join(t.TempDir(), strings.Repeat("long", 30))
 	os.WriteFile(taken, []byte("keep me"), 0o644)
 	s := start(t, "mine")
 	s.see(0, "mine")
 	s.keys(ctrlE, "save "+taken, enter)
-	s.see(9, "Overwrite it?")
+	s.see(9, "Overwrite it? (y/n, Esc cancels)")
 	s.keys("n")
 	s.wait("the question goes away", func() bool { return !strings.Contains(s.row(9), "Overwrite it?") })
 	b, _ := os.ReadFile(taken)

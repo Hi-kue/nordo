@@ -252,7 +252,7 @@ func (a *app) saveAs(path string, then func()) {
 	path = config.Expand(path, "")
 	err := a.ed.SaveAs(path, false)
 	if errors.Is(err, buffer.ErrChanged) {
-		a.confirm(path+" already exists. Overwrite it?", func(yes bool) {
+		a.confirm("That file already exists. Overwrite it?", func(yes bool) {
 			if yes {
 				a.saveFailed(a.ed.SaveAs(path, true), then)
 			}
