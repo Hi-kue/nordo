@@ -1,0 +1,60 @@
+# Compiled Output(s)
+/nordo
+/build/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Go Tooling
+*.test
+go.work
+go.work.sum
+
+# MyGo Tooling
+.mygo/
+
+# Logs
+/logs/
+*.log
+
+# OS
+.DS_Store
+
+# Tests
+/coverage
+coverage.*
+*.coverprofile
+*.out
+profile.cov
+
+# Editors
+/.idea
+*.sublime-workspace
+
+# VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Environment
+.env
+*.env
+*.env.*
+!.env.sample
+!.env.development
+!.env.example
+
+# Secrets
+*.pem
+
+# Agents
+.agents/superpowers/**
+.agents/skills/pnpm-*
+
+# tmp
+tmp/

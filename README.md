@@ -1,0 +1,176 @@
+[![Go](https://img.shields.io/badge/-Go_1.27-black?style=flat&logo=go&logoColor=00ADD8)](https://go.dev/)
+[![Lua](https://img.shields.io/badge/-Lua_5.1-black?style=flat&logo=lua&logoColor=2C9CDB)](https://github.com/yuin/gopher-lua)
+[![tcell](https://img.shields.io/badge/-tcell-black?style=flat)](https://github.com/gdamore/tcell)
+[![MyGo](https://img.shields.io/badge/-MyGo-black?style=flat)](https://github.com/egoist/mygo)
+
+# Nordo
+
+> The minimal, configure-once, hybrid text editor.
+
+Nordo is a single-file text editor in the spirit of [micro](https://github.com/micro-editor/micro).
+There are no modes to learn: Ctrl-S saves and Ctrl-Q quits. It is a hybrid, so the same editor can
+run in your terminal or in its own window, whichever you want to use for the day.
+
+You shape all of it from one Lua file, `~/.config/nordo/nordo.cfg.lua`.
+
+## Table of Contents
+
+- [What Nordo Wants to Be](#what-nordo-wants-to-be)
+- [Two Ways to Run It](#two-ways-to-run-it)
+- [Configuration](#configuration)
+- [Default Keys](#default-keys)
+- [Built With](#built-with)
+- [Platforms](#platforms)
+- [Project Structure](#project-structure)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
+
+## What Nordo Wants to Be
+
+- **A daily driver:** a sensible editor you can open and use straight away, without setting anything up
+  first. It contains defaults that are found to be the most productive for users, and allows users to
+  build ontop of them with minimal overhead.
+- **Stylish in both forms:** as approachable as micro in the terminal, with a good-looking window when
+  you want one, or when you want to try something new.
+- **Yours to extend:** options, keys, hooks, macros and plugins all start from one config file.
+- **Easy to read:** the code stays simple, because Nordo is also a way to learn how text editors work.
+
+Nordo is currently designed to be able to edit a single file at a time. Other features like splits, tabs,
+and multi window layouts are all future scoped changes that will happen iterativley as I work on
+more changes later down the line.
+
+## How do I Run Nordo?
+
+| Command                     | What it Opens                      |
+| --------------------------- | ---------------------------------- |
+| `nordo file.txt`            | The terminal editor, the default.  |
+| `nordo --as-tedit file.txt` | The terminal editor, by name.      |
+| `nordo --as-gui file.txt`   | The GUI editor, in its own window. |
+
+Both the GUI and the terminal editor share the same config file, you pick the one you want to start
+with through `--as-tedit` and `--as-gui` flags before passing on the file or `.`.
+
+## Configuration
+
+`nordo.cfg.lua` returns one table with five sections:
+
+| Section     | What it holds                                                 |
+| ----------- | ------------------------------------------------------------- |
+| `options`   | Settings such as tab size, theme and line numbers.            |
+| `keys`      | Key bindings. Each runs a command, a macro or a Lua function. |
+| `functions` | Hooks that run after you save, change text or quit.           |
+| `macros`    | Aliases that run a chain of steps under one name.             |
+| `plugins`   | Local plugin folders, each with its own `init.lua`.           |
+
+```lua
+return {
+  options = { tabsize = 4, theme = "dark", line_numbers = true },
+
+  keys = {
+    ["ctrl-d"] = "duplicate_line",
+    ["ctrl-p"] = function() nordo.message("hello") end,
+    ["alt-m"]  = "clean-up",
+  },
+
+  functions = {
+    on = {
+      save = function(buf) nordo.message("saved " .. buf.path) end,
+    },
+  },
+
+  macros = {
+    ["clean-up"] = {
+      trace = "logs",
+      "save",
+      "$make clean",
+      "$./scripts/lint.sh",
+    },
+  },
+
+  plugins = { { dir = "~/nordo/plugins/", enabled = true } },
+}
+```
+
+If the file is missing, Nordo uses its defaults. If it has a mistake, Nordo shows the error and still
+opens with the defaults.
+
+### Macros
+
+Type a macro's name in the command bar (Ctrl-E), or bind it to a key. In the example above, `clean-up`
+saves the file, then runs two shell commands.
+
+- A step can be a command, another macro, a Lua function, or a shell command starting with `$`.
+- A macro always stops at the first step that fails, and tells you which one it was.
+- `trace = "status"` shows the result in the status bar. `trace = "logs"` also writes the full output to
+  `~/.local/state/nordo/logs/`.
+- Logs are kept for one day. Set `log_keep` in `options` to a duration such as `"7d"`, or to `"forever"`.
+- Macros only come from your own config file, so a project you open can't run commands through them.
+
+## Default Keys
+
+| Key                      | Action             | Key    | Action           |
+| ------------------------ | ------------------ | ------ | ---------------- |
+| Ctrl-S                   | Save               | Ctrl-F | Find             |
+| Ctrl-Q                   | Quit               | Ctrl-N | Find Next        |
+| Ctrl-O                   | Open a file        | Ctrl-A | Select All       |
+| Ctrl-Z / Ctrl-Y          | Undo / redo        | Ctrl-D | Duplicate Line   |
+| Ctrl-C / Ctrl-X / Ctrl-V | Copy / cut / paste | Ctrl-K | Cut Line         |
+|                          |                    | Ctrl-E | Open Command Bar |
+
+These follow micro's defaults, and you can change any of them in `keys`.
+
+## Built With
+
+| Package                                          | Version        | Used for                                |
+| ------------------------------------------------ | -------------- | --------------------------------------- |
+| [Go](https://go.dev/)                            | 1.27           | The whole editor, with no C code (cgo). |
+| [gopher-lua](https://github.com/yuin/gopher-lua) | v1.1.2         | Running the Lua config and plugins.     |
+| [tcell](https://github.com/gdamore/tcell)        | v3.6.0         | The terminal editor.                    |
+| [MyGo](https://github.com/egoist/mygo)           | v1.0.0-beta.19 | The GUI editor.                         |
+
+MyGo is still in beta, so the GUI will follow its changes until it is stable.
+
+## Platforms
+
+| Platform | Planned Packages           |
+| -------- | -------------------------- |
+| macOS    | Intel (`darwin/amd64`)     |
+| Linux    | Flatpak, Snap and `tar.gz` |
+| Windows  | `msi` and `exe`            |
+
+## Project Structure
+
+The planned project structure can be currently found within the `
+
+This is the planned layout:
+
+```
+cmd/nordo/          The nordo command: reads the flags and starts an editor.
+internal/
+  buffer/           The text itself, with undo and redo.
+  editor/           Cursor, selection, commands, keys, search and macros.
+  config/           Finds, loads and checks nordo.cfg.lua.
+  luaapi/           The nordo.* functions available in Lua.
+  tui/              The terminal editor.
+  gui/              The GUI editor.
+defaults/           The default nordo.cfg.lua.
+.agents/            The design doc and the implementation plan.
+```
+
+## Roadmap
+
+- [ ] Build the editing core: text, undo and redo, selection and search.
+- [ ] Add the Lua config, hooks, macros and plugins.
+- [ ] Build the terminal editor.
+- [ ] Build the GUI editor.
+- [ ] Add syntax highlighting.
+- [ ] Package Nordo for macOS, Linux and Windows.
+
+## Contributing
+
+<!--TODO: Contributing documentation should go here, when required.-->
+
+## License
+
+<!--TODO: Add licensing info here when required.-->
