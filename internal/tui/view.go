@@ -16,23 +16,23 @@ import (
 
 // theme is the look of the terminal editor.
 type theme struct {
-	text, line, selected, gutter, gutterNow, status, prompt tcell.Style
+	text, line, selected, match, gutter, gutterNow, status, prompt tcell.Style
 }
 
-func newTheme(bg, fg, line, selected, muted, bar, accent int32) theme {
+func newTheme(bg, fg, line, selected, match, muted, bar, accent int32) theme {
 	on := func(fg, bg int32) tcell.Style {
 		return tcell.StyleDefault.Foreground(tcell.NewHexColor(fg)).Background(tcell.NewHexColor(bg))
 	}
 	return theme{
-		text: on(fg, bg), line: on(fg, line), selected: on(fg, selected),
+		text: on(fg, bg), line: on(fg, line), selected: on(fg, selected), match: on(fg, match),
 		gutter: on(muted, bg), gutterNow: on(accent, line),
 		status: on(fg, bar), prompt: on(accent, bar),
 	}
 }
 
 var themes = map[string]theme{
-	"dark":  newTheme(0x1b1d23, 0xd7dae0, 0x23262e, 0x3b4a6b, 0x6b7280, 0x2c303a, 0x8ab4f8),
-	"light": newTheme(0xfafafa, 0x24292f, 0xf0f1f3, 0xbcd6fb, 0x7d8590, 0xe4e6ea, 0x0b57d0),
+	"dark":  newTheme(0x1b1d23, 0xd7dae0, 0x23262e, 0x3b4a6b, 0x5c4b1f, 0x6b7280, 0x2c303a, 0x8ab4f8),
+	"light": newTheme(0xfafafa, 0x24292f, 0xf0f1f3, 0xbcd6fb, 0xffe08a, 0x7d8590, 0xe4e6ea, 0x0b57d0),
 }
 
 // cell is one character as it is drawn.
@@ -156,10 +156,17 @@ func (a *app) draw() {
 			a.scr.PutStrStyled(0, y, fmt.Sprintf("%*d", gutter-1, n+1), number)
 		}
 		end := 0
+		matches := ed.Matches(ed.Buf.Line(n))
 		styleAt := func(col int) tcell.Style {
 			p := buffer.Pos{Line: n, Col: col}
 			if selecting && !p.Less(from) && p.Less(to) {
 				return th.selected
+			}
+			for len(matches) > 0 && matches[0][1] <= col {
+				matches = matches[1:] // columns only go up
+			}
+			if len(matches) > 0 && matches[0][0] <= col {
+				return th.match
 			}
 			return text
 		}
@@ -209,7 +216,7 @@ func (a *app) drawStatus(th theme) {
 		x := a.put(1, y, a.prompt.label+" ", th.prompt, w)
 		// Keep the end of a long answer in sight.
 		text := a.prompt.text
-		if a.prompt.confirm {
+		if a.prompt.answers != "" {
 			text = ""
 		}
 		over := displayCol(text, len(text), 1) - (w - x - 1)

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"strings"
 	"unicode/utf8"
@@ -17,8 +18,9 @@ import (
 type prompt struct {
 	label   string
 	text    string
-	confirm bool // y or n, rather than text
+	answers string // if set, the keys that answer it, rather than text
 	done    func(answer string)
+	cancel  func() // if set, runs on Escape
 }
 
 func (a *app) ask(label, text string, done func(string)) {
@@ -26,7 +28,7 @@ func (a *app) ask(label, text string, done func(string)) {
 }
 
 func (a *app) confirm(label string, done func(yes bool)) {
-	a.prompt = &prompt{label: label + " (y/n, Esc cancels)", confirm: true, done: func(s string) { done(s == "y") }}
+	a.prompt = &prompt{label: label + " (y/n, Esc cancels)", answers: "yn", done: func(s string) { done(s == "y") }}
 }
 
 func (a *app) promptKey(key, text string) {
@@ -38,8 +40,11 @@ func (a *app) promptKey(key, text string) {
 	switch {
 	case key == "escape" || key == "ctrl-q" || key == "ctrl-c":
 		a.prompt = nil
-	case p.confirm:
-		if key = strings.ToLower(key); key == "y" || key == "n" {
+		if p.cancel != nil {
+			p.cancel()
+		}
+	case p.answers != "":
+		if key = strings.ToLower(key); len(key) == 1 && strings.Contains(p.answers, key) {
 			answer(key)
 		}
 	case key == "enter":
@@ -61,17 +66,67 @@ func (a *app) promptKey(key, text string) {
 
 // promptText types into the prompt, which holds a single line.
 func (a *app) promptText(text string) {
-	if line, _, _ := strings.Cut(text, "\n"); !a.prompt.confirm && utf8.ValidString(line) {
+	if line, _, _ := strings.Cut(text, "\n"); a.prompt.answers == "" && utf8.ValidString(line) {
 		a.prompt.text += line
 	}
 }
 
-func (a *app) askFind() {
-	query := a.ed.Query
+// likelyQuery is the selected text, or the last search.
+func (a *app) likelyQuery() string {
 	if from, to, ok := a.ed.Selection(); ok && from.Line == to.Line {
-		query = a.ed.Buf.Text(from, to)
+		return a.ed.Buf.Text(from, to)
 	}
-	a.ask("Find:", query, func(s string) {
+	return a.ed.Query
+}
+
+func (a *app) askReplace() {
+	a.ask("Replace:", a.likelyQuery(), func(query string) {
+		if query == "" {
+			return
+		}
+		a.ed.Query = query
+		a.ask("Replace "+query+" with:", "", func(with string) {
+			r, err := a.ed.StartReplace(query, with)
+			if err != nil {
+				a.report(err)
+				return
+			}
+			a.askReplaceNext(r)
+		})
+	})
+}
+
+// askReplaceNext asks about the match that is selected now.
+func (a *app) askReplaceNext(r *editor.Replacer) {
+	finish := func() {
+		a.ed.ClearMatches()
+		a.ed.Message = fmt.Sprintf("replaced %d", r.Count)
+	}
+	a.prompt = &prompt{
+		label:   "Replace this one? (y yes, n no, a all the rest, Esc stops)",
+		answers: "yna",
+		cancel:  finish,
+		done: func(answer string) {
+			more := false
+			switch answer {
+			case "y":
+				more = r.Replace()
+			case "n":
+				more = r.Skip()
+			case "a":
+				r.All()
+			}
+			if more {
+				a.askReplaceNext(r)
+			} else {
+				finish()
+			}
+		},
+	}
+}
+
+func (a *app) askFind() {
+	a.ask("Find:", a.likelyQuery(), func(s string) {
 		a.ed.Query = s
 		a.report(a.ed.Find(false))
 	})

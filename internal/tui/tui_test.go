@@ -51,7 +51,7 @@ func startWith(t *testing.T, clip clipboard, text string, setup ...func(*editor.
 	for _, fn := range setup {
 		fn(ed)
 	}
-	term := vt.NewMockTerm(vt.MockOptSize{X: 100, Y: 10})
+	term := vt.NewMockTerm(vt.MockOptSize{X: 100, Y: 10}, vt.MockOptColors(1<<24))
 	scr, err := tcell.NewTerminfoScreenFromTty(&keyTty{Tty: term})
 	if err != nil {
 		t.Fatal(err)
@@ -453,6 +453,53 @@ func TestKeyTtyKeepsWhatDoesNotFit(t *testing.T) {
 		got += string(p[:n])
 	}
 	eq(t, got, "a\x1b[127;5u\x1b[127;5ubc")
+}
+
+// matched counts the cells of a row drawn in the match colour.
+func (s *session) matched(y int) (n int) {
+	want := themes["dark"].match.GetBackground().Hex()
+	for x := range 100 {
+		if s.term.GetCell(vt.Coord{X: vt.Col(x), Y: vt.Row(y)}).S.Bg().Hex() == want {
+			n++
+		}
+	}
+	return n
+}
+
+func TestFindMarksEveryMatch(t *testing.T) {
+	s := start(t, "foo foo\nFoo")
+	s.keys(ctrlF, "foo", enter)
+	s.see(9, "match 1 of 3")
+	s.wait("marks", func() bool { return s.matched(0) == 3 && s.matched(1) == 3 }) // the current one is selected
+	s.keys(esc)
+	s.wait("no marks", func() bool { return s.matched(0)+s.matched(1) == 0 })
+	s.keys(ctrlQ)
+	s.exits()
+}
+
+func TestReplacePrompts(t *testing.T) {
+	const ctrlR = "\x12"
+	s := start(t, "one two one two one")
+	s.keys(ctrlR, "one", enter)
+	s.see(9, "Replace one with:")
+	s.keys("1", enter)
+	s.see(9, "y yes")
+	s.keys("x", "n", "y") // x isn't an answer
+	s.see(0, "one two 1 two one")
+	s.keys(esc)
+	s.see(9, "replaced 1")
+	s.keys(ctrlR, "\x15two", enter, "2", enter, "a")
+	s.see(9, "replaced 2")
+	s.keys(ctrlS)
+	s.file("one 2 1 2 one")
+	s.keys(ctrlR, "\x15gone", enter, "x", enter)
+	s.see(9, "not found")
+	s.keys(ctrlR, "\x15one", enter, enter, "y", "y") // with nothing, which deletes
+	s.see(9, "replaced 2")
+	s.keys(ctrlS)
+	s.file(" 2 1 2 ")
+	s.keys(ctrlQ)
+	s.exits()
 }
 
 func TestTinyAndResizedScreens(t *testing.T) {

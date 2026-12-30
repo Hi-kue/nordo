@@ -42,6 +42,7 @@ var descriptions = map[string]string{
 	"delete":            "Deletes to the right.",
 	"find":              "Finds text.",
 	"find_next":         "Goes to the next match.",
+	"replace":           "Finds and replaces text.",
 	"cursor_left":       "Moves one character left.",
 	"cursor_right":      "Moves one character right.",
 	"cursor_up":         "Moves up one line.",

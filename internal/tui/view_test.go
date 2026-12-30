@@ -103,3 +103,20 @@ func TestScrollKeepsCursorVisible(t *testing.T) {
 	v = view{w: 1, h: 1} // must not panic
 	v.follow(ed)
 }
+
+func TestThemesStayReadableIn256Colours(t *testing.T) {
+	palette := make([]tcell.Color, 0, 240)
+	for i := 16; i < 256; i++ {
+		palette = append(palette, tcell.PaletteColor(i))
+	}
+	for name, th := range themes {
+		seen := map[tcell.Color]string{}
+		for what, st := range map[string]tcell.Style{"text": th.text, "selected": th.selected, "match": th.match, "status": th.status} {
+			c := tcell.FindColor(st.GetBackground(), palette)
+			if other, dup := seen[c]; dup {
+				t.Errorf("%s: %s and %s look the same", name, what, other)
+			}
+			seen[c] = what
+		}
+	}
+}

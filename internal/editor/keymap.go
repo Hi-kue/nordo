@@ -86,6 +86,7 @@ func DefaultKeymap() *Keymap {
 		"ctrl-k": "cut_line",
 		"ctrl-f": "find",
 		"ctrl-n": "find_next",
+		"ctrl-r": "replace",
 
 		"ctrl-l": "goto_line",
 

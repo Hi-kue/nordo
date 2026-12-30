@@ -119,10 +119,14 @@ saves the file, then runs two shell commands.
 | Ctrl-Space               | Show all keys      | Ctrl-E | Open Command Bar |
 | Tab / Shift-Tab          | Indent / unindent  | Ctrl-L | Go to Line       |
 | Alt-Left / Alt-Right     | Move by word       | Ctrl-W | Delete Word      |
+|                          |                    | Ctrl-R | Replace          |
 
 These follow micro's defaults, and you can change any of them in `keys`. To see every key and command while
 you edit, press Ctrl-Space: a box opens at the bottom right. The up and down arrows or the mouse wheel
 scroll it, and any other key closes it.
+
+Find marks every match until you press Esc, and ignores case. Replace asks about each match in turn: `y`
+replaces it, `n` skips it and `a` replaces all the rest. It only matches text with the same case.
 
 Copy, cut and paste use your computer's clipboard, so they work with other apps. With nothing selected,
 Ctrl-C and Ctrl-X take the whole line. On Linux this needs `wl-clipboard`, `xclip` or `xsel`.

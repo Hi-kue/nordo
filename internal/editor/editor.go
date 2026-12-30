@@ -60,7 +60,8 @@ type Editor struct {
 
 	anchor   buffer.Pos
 	selected bool
-	goalCol  int  // the column up and down aim for, or -1
+	goalCol  int // the column up and down aim for, or -1
+	search   search
 	typing   bool // the last edit was typing, which undoes as one step
 
 	commands map[string]Command

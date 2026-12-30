@@ -2,10 +2,6 @@ package editor
 
 import (
 	"errors"
-	"fmt"
-	"regexp"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
 )
@@ -24,6 +20,7 @@ var builtins = map[string]Command{
 	"command_bar": needsFrontend,
 	"show_keys":   needsFrontend,
 	"goto_line":   needsFrontend,
+	"replace":     needsFrontend,
 
 	"undo":              undo,
 	"redo":              redo,
@@ -233,38 +230,4 @@ func (e *Editor) vertical(lines int, extend bool) error {
 	e.MoveTo(buffer.Pos{Line: line, Col: col}, extend)
 	e.goalCol = col
 	return nil
-}
-
-// Find selects the next match for Query, ignoring case. It starts at the
-// cursor, or after the current match if next is set, and wraps around.
-func (e *Editor) Find(next bool) error {
-	if e.Query == "" {
-		return errors.New("nothing to find yet")
-	}
-	re, err := regexp.Compile("(?i)" + regexp.QuoteMeta(e.Query))
-	if err != nil {
-		return err
-	}
-	start, end, ok := e.Selection()
-	if !ok {
-		start, end = e.Cursor, e.Cursor
-	}
-	if next {
-		start = end
-	}
-	count := e.Buf.LineCount()
-	for i := range count + 1 {
-		n := (start.Line + i) % count
-		line, skip := e.Buf.Line(n), 0
-		if i == 0 {
-			skip = buffer.ByteCol(line, start.Col)
-		}
-		if m := re.FindStringIndex(line[skip:]); m != nil {
-			from := utf8.RuneCountInString(line[:skip+m[0]])
-			to := utf8.RuneCountInString(line[:skip+m[1]])
-			e.selectRange(buffer.Pos{Line: n, Col: from}, buffer.Pos{Line: n, Col: to})
-			return nil
-		}
-	}
-	return fmt.Errorf("%q not found", strings.TrimSpace(e.Query))
 }
