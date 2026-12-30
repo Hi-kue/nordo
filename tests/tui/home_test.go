@@ -3,8 +3,10 @@ package tui_test
 import (
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
 	"github.com/Hi-kue/nordo/internal/config"
@@ -40,24 +42,79 @@ func file(t *testing.T, name, text string) string {
 func TestHomeFitsTheScreen(t *testing.T) {
 	recent := []string{"/a", "/b", "/c"}
 	for _, c := range []struct {
-		w, h, logo, recent int
+		w, h, logo, info, recent int
 	}{
-		{120, 50, 18, 3}, {80, 23, 14, 0}, {80, 26, 14, 3}, {80, 12, 0, 3}, {30, 50, 14, 3}, {20, 50, 0, 3}, {80, 7, 0, 0}, {80, 3, 0, 0}, {1, 1, 0, 0},
+		{120, 50, 18, 3, 3}, {80, 34, 18, 3, 3}, {80, 33, 14, 3, 3},
+		{80, 23, 14, 1, 0}, // the usual 80 by 24
+		{80, 26, 14, 1, 3}, {80, 12, 0, 0, 3}, {80, 14, 0, 1, 3}, {30, 50, 14, 3, 3}, {20, 50, 0, 3, 3},
+		{80, 7, 0, 0, 0}, {80, 3, 0, 0, 0}, {1, 1, 0, 0, 0},
 	} {
-		rows := HomeRows(c.w, c.h, recent)
-		logo, files := 0, 0
+		rows := HomeRows(c.w, c.h, []string{"info1", "info2", "info3"}, recent)
+		logo, info, files := 0, 0, 0
 		for _, r := range rows {
 			if strings.ContainsAny(r.Text, "█▓▒░") {
 				logo++
+			}
+			if strings.HasPrefix(r.Text, "info") {
+				info++
 			}
 			if r.Item >= len(HomeItems) {
 				files++
 			}
 		}
-		if logo != c.logo || files != c.recent || len(rows) > max(c.h, len(HomeItems)) {
-			t.Errorf("%dx%d: %d rows of logo, %d files, %d rows in all", c.w, c.h, logo, files, len(rows))
+		if logo != c.logo || info != c.info || files != c.recent || len(rows) > max(c.h, len(HomeItems)) {
+			t.Errorf("%dx%d: %d rows of logo, %d of info, %d files, %d rows in all", c.w, c.h, logo, info, files, len(rows))
 		}
 	}
+}
+
+func TestBuildLabel(t *testing.T) {
+	build := func(version string, settings ...string) *debug.BuildInfo {
+		b := &debug.BuildInfo{Main: debug.Module{Version: version}}
+		for i := 0; i < len(settings); i += 2 {
+			b.Settings = append(b.Settings, debug.BuildSetting{Key: settings[i], Value: settings[i+1]})
+		}
+		return b
+	}
+	rev := "b63d012f4652fc1c2d5307734bb2c54887132a2c"
+	for want, b := range map[string]*debug.BuildInfo{
+		"v1.2.0, b63d012":           build("v1.2.0", "vcs.revision", rev, "vcs.modified", "false"),
+		"v1.2.0, b63d012 (changed)": build("v1.2.0+dirty", "vcs.revision", rev, "vcs.modified", "true"),
+		"v1, b63d012":               build("v0.0.0-20261230170408-b63d012f4652", "vcs.revision", rev),
+		"v1, b63d012 (changed)":     build("(devel)", "vcs.revision", rev, "vcs.modified", "true"),
+		"v1.3.0, unknown":           build("v1.3.0"), // from go install
+		"v1, unknown":               nil,
+	} {
+		version, commit := BuildLabel(b)
+		eq(t, version+", "+commit, want)
+	}
+}
+
+func TestGitBranch(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "a", "b")
+	os.MkdirAll(filepath.Join(dir, ".git"), 0o755)
+	os.MkdirAll(sub, 0o755)
+	head := func(path, text string) {
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		os.WriteFile(path, []byte(text), 0o644)
+	}
+	head(filepath.Join(dir, ".git", "HEAD"), "ref: refs/heads/feat/x\n")
+	eq(t, GitBranch(sub), "feat/x")
+	head(filepath.Join(dir, ".git", "HEAD"), "b63d012f4652fc1c2d5307734bb2c54887132a2c\n")
+	eq(t, GitBranch(sub), "b63d012")
+	head(filepath.Join(sub, ".git"), "gitdir: ../real\n") // a worktree
+	head(filepath.Join(dir, "a", "real", "HEAD"), "ref: refs/heads/tree\n")
+	eq(t, GitBranch(sub), "tree")
+	head(filepath.Join(sub, ".git"), "nonsense")
+	eq(t, GitBranch(sub), "")
+}
+
+func TestHomeShowsTheTime(t *testing.T) {
+	s := noFile(t)
+	s.wait("the date", func() bool { return strings.Contains(s.screen(), time.Now().Format("Date: 2006-01-02 15:04")) })
+	s.keys("q")
+	s.exits()
 }
 
 func TestHomeNewFile(t *testing.T) {

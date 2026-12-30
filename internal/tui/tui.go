@@ -105,6 +105,7 @@ func RunOn(scr tcell.Screen, ed *editor.Editor, clip Clipboard) error {
 	a.opened()
 	for !ed.WantQuit {
 		a.watchChanges()
+		a.watchClock()
 		a.draw()
 		select {
 		case ev, ok := <-scr.EventQ():
@@ -119,6 +120,8 @@ func RunOn(scr tcell.Screen, ed *editor.Editor, clip Clipboard) error {
 			return fmt.Errorf("stopped by the system (%s)", sig)
 		case <-a.backup.due:
 			a.backUp()
+		case <-a.home.clock:
+			a.home.clock = nil
 		case <-a.fade:
 			a.pressed, a.fade = nil, nil
 		case fn := <-a.calls:

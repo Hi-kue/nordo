@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gdamore/tcell/v3"
 
@@ -15,10 +17,10 @@ import (
 	"github.com/Hi-kue/nordo/internal/state"
 )
 
-//go:embed logo-large.txt
+//go:embed logo/nordo-logo-large.txt
 var largeLogo string
 
-//go:embed logo-small.txt
+//go:embed logo/nordo-logo-small.txt
 var smallLogo string
 
 // home is the start screen, which shows until there is something to edit.
@@ -27,6 +29,8 @@ type home struct {
 	rev    int
 	picked int // an index into HomeItems, and then recent
 	recent []string
+	folder string           // with its git branch
+	clock  <-chan time.Time // fires when the time shown may be old
 }
 
 // HomeItem is a line of the start screen's menu.
@@ -49,6 +53,12 @@ func (a *app) showHome() {
 		return
 	}
 	a.home = home{buf: ed.Buf, rev: ed.Buf.Rev()}
+	if dir, err := os.Getwd(); err == nil {
+		a.home.folder = "Folder: " + shortPath(dir, 50)
+		if branch := GitBranch(dir); branch != "" {
+			a.home.folder += " | Branch: " + branch
+		}
+	}
 	if ed.StateDir != "" && ed.Options.RememberPlace {
 		a.home.recent = state.Recent(ed.StateDir, 5)
 	}
@@ -59,57 +69,168 @@ func (a *app) atHome() bool {
 	return a.home.buf == buf && a.home.rev == buf.Rev() && buf.Path() == ""
 }
 
+// watchClock plans a redraw, so that the time stays right.
+func (a *app) watchClock() {
+	if a.home.clock == nil && a.atHome() {
+		now := time.Now()
+		// At most 10 seconds, as timers can stop while a laptop sleeps.
+		a.home.clock = time.After(min(10*time.Second, now.Truncate(time.Minute).Add(time.Minute).Sub(now)))
+	}
+}
+
+// homeInfo is what stands below the logo, the most useful line first.
+func (a *app) homeInfo() []string {
+	build, _ := debug.ReadBuildInfo()
+	o := a.ed.Options
+	languages := 0
+	for _, groups := range o.Highlight {
+		if len(groups) > 0 {
+			languages++
+		}
+	}
+	version, commit := BuildLabel(build)
+	date := " | Date: " + time.Now().Format("2006-01-02 15:04")
+	first := "Nordo: " + version + " | Build: " + commit + date
+	if Width(first) > a.view.W-2 {
+		first = "Nordo: " + version + date
+	}
+	return []string{first, a.home.folder}
+}
+
+// Version is what a build without a version tag calls itself.
+const Version = "v1"
+
+// BuildLabel returns the version of a build, and the commit it was made from.
+func BuildLabel(b *debug.BuildInfo) (version, commit string) {
+	version, commit = Version, "unknown"
+	if b == nil {
+		return version, commit
+	}
+	changes := ""
+	for _, s := range b.Settings {
+		switch {
+		case s.Key == "vcs.revision":
+			commit = s.Value[:min(7, len(s.Value))]
+		case s.Key == "vcs.modified" && s.Value == "true":
+			changes = " (changed)" // since that commit
+		}
+	}
+	// Without a tag, Go makes up a version that ends in the commit.
+	if tag, _, _ := strings.Cut(b.Main.Version, "+"); strings.HasPrefix(tag, "v") && !strings.Contains(tag, commit) {
+		version = tag
+	}
+	return version, commit + changes
+}
+
+// GitBranch is the branch checked out in dir, or a short commit if there is
+// none, or "" outside a repository.
+func GitBranch(dir string) string {
+	for {
+		git := filepath.Join(dir, ".git")
+		if info, err := os.Stat(git); err == nil {
+			if !info.IsDir() { // a worktree or submodule: a file that says where it is
+				link, _ := os.ReadFile(git)
+				path, ok := strings.CutPrefix(strings.TrimSpace(string(link)), "gitdir: ")
+				if !ok {
+					return ""
+				}
+				git = config.Expand(path, dir)
+			}
+			data, _ := os.ReadFile(filepath.Join(git, "HEAD"))
+			head := strings.TrimSpace(string(data))
+			if branch, ok := strings.CutPrefix(head, "ref: refs/heads/"); ok {
+				return branch
+			}
+			return head[:min(7, len(head))]
+		}
+		if dir == filepath.Dir(dir) {
+			return ""
+		}
+		dir = filepath.Dir(dir)
+	}
+}
+
 // HomeRow is a row of the start screen. Item is what it picks, or -1.
 type HomeRow struct {
 	Text string
 	Item int
 	logo bool
+	info bool
 }
 
-// HomeRows lays out as much as fits in w by h: the menu first, then the logo,
-// then the recent files.
-func HomeRows(w, h int, recent []string) []HomeRow {
+// HomeRows lays out as much as fits in w by h. The menu comes first, then the
+// logo, a line of info, the recent files, more info, and a larger logo.
+func HomeRows(w, h int, info, recent []string) []HomeRow {
 	inner := max(1, min(44, w-4))
 	line := func(label, key string, item int) HomeRow {
 		return HomeRow{Text: " " + fit(label, max(1, inner-4)) + " " + key + " ", Item: item}
 	}
-	var menu, files, art []HomeRow
+	blank := HomeRow{Item: -1}
+	var menu, files, about []HomeRow
 	for i, item := range HomeItems {
 		menu = append(menu, line(item.Label, item.Key, i))
 	}
 	for i, path := range recent {
 		files = append(files, line(shortPath(path, inner-4), strconv.Itoa(i+1), len(HomeItems)+i))
 	}
-	if len(files) > 0 {
-		files = append([]HomeRow{{Item: -1}, {Text: fit(" Recent files", inner), Item: -1}}, files...)
-	}
 	free := h - len(menu)
-	for _, logo := range []string{smallLogo, largeLogo} {
-		lines := strings.Split(strings.TrimRight(logo, "\n"), "\n")
-		wide := 0
-		for _, l := range lines {
-			wide = max(wide, Width(l))
+	take := func(rows int) bool {
+		if rows > free {
+			return false
 		}
-		extra := 0
-		if len(art) > 0 { // the large one must leave room for the files
-			extra = len(files)
-		}
-		if wide > w || len(lines)+1+extra > free {
-			continue
-		}
+		free -= rows
+		return true
+	}
+	art := logoRows(smallLogo, w)
+	if len(art) > 0 && !take(len(art)+1) { // with the empty row below
 		art = nil
-		for _, l := range lines {
-			art = append(art, HomeRow{Text: fit(l, wide), Item: -1, logo: true})
+	}
+	tell := func(text string) {
+		rows := 1
+		if len(art)+len(about) == 0 {
+			rows++ // the empty row below
 		}
-		art = append(art, HomeRow{Item: -1})
+		if text != "" && take(rows) {
+			about = append(about, HomeRow{Text: fit(text, min(Width(text), max(1, w-2))), Item: -1, info: true})
+		}
 	}
-	if len(files) > free-len(art) {
-		files = files[min(2, len(files)):] // without the heading
+	if len(art) > 0 && len(info) > 0 {
+		tell(info[0])
+		info = info[1:]
 	}
-	if len(files) > free-len(art) {
+	switch heading := []HomeRow{blank, {Text: fit(" Recent files", inner), Item: -1}}; {
+	case len(files) > 0 && take(len(files)+len(heading)):
+		files = append(heading, files...)
+	case !take(len(files)):
 		files = nil
 	}
-	return append(append(art, menu...), files...)
+	for _, text := range info {
+		tell(text)
+	}
+	if large := logoRows(largeLogo, w); len(art) > 0 && len(large) > 0 && take(len(large)-len(art)) {
+		art = large
+	}
+	top := append(art, about...)
+	if len(top) > 0 {
+		top = append(top, blank)
+	}
+	return append(append(top, menu...), files...)
+}
+
+// logoRows is a logo as rows, or nothing if it is wider than w.
+func logoRows(logo string, w int) (rows []HomeRow) {
+	lines := strings.Split(strings.TrimRight(logo, "\n"), "\n")
+	wide := 0
+	for _, l := range lines {
+		wide = max(wide, Width(l))
+	}
+	if wide > w {
+		return nil
+	}
+	for _, l := range lines {
+		rows = append(rows, HomeRow{Text: fit(l, wide), Item: -1, logo: true})
+	}
+	return rows
 }
 
 // shortPath writes a path to fit in w columns, keeping its end.
@@ -127,7 +248,7 @@ func shortPath(path string, w int) string {
 
 func (a *app) homeRows() (rows []HomeRow, top int) {
 	h := min(a.view.rows(), a.view.H-1)
-	rows = HomeRows(a.view.W, h, a.home.recent)
+	rows = HomeRows(a.view.W, h, a.homeInfo(), a.home.recent)
 	return rows, max(0, (h-len(rows))/2)
 }
 
@@ -144,6 +265,8 @@ func (a *app) drawHome(th Theme) {
 			for i, r := range []rune(row.Text) {
 				a.scr.Put(x+i, y, string(r), th.Text.Foreground(logoColour(i, w)))
 			}
+		case row.info:
+			a.put(x, y, row.Text, th.Text.Foreground(th.Prompt.GetForeground()), a.view.W)
 		case row.Item < 0:
 			a.put(x, y, row.Text, th.Gutter, a.view.W)
 		default:

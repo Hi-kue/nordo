@@ -56,7 +56,8 @@ with through `--as-tedit` and `--as-gui` flags before passing on the file or `.`
 ### Start Screen
 
 Without a file, Nordo shows a menu: new file, open a file, open a project, edit the config, and your recent
-files. Press the key beside a line, click it, or use the arrows and Enter. Shortcuts such as Ctrl-E work too.
+files. Below the logo it shows the version, build, date and time, the folder and its git branch, the theme,
+and how many languages are highlighted. Press the key beside a line, click it, or use the arrows and Enter. Shortcuts such as Ctrl-E work too.
 
 Opening a project makes Nordo work in that folder, so file names and `$` commands start from there. Set
 `dashboard = false` in `options` to start with an empty file instead.
