@@ -58,3 +58,8 @@ profile.cov
 
 # tmp
 tmp/
+temp.*
+tmp.*
+
+# Nordo Build
+nordo

@@ -44,6 +44,8 @@ more changes later down the line.
 
 | Command                     | What it Opens                      |
 | --------------------------- | ---------------------------------- |
+| `nordo`                     | The start screen.                  |
+| `nordo my-project`          | The start screen, in that folder.  |
 | `nordo file.txt`            | The terminal editor, the default.  |
 | `nordo --as-tedit file.txt` | The terminal editor, by name.      |
 | `nordo --as-gui file.txt`   | The GUI editor, in its own window. |
@@ -51,13 +53,26 @@ more changes later down the line.
 Both the GUI and the terminal editor share the same config file, you pick the one you want to start
 with through `--as-tedit` and `--as-gui` flags before passing on the file or `.`.
 
+### Start Screen
+
+Without a file, Nordo shows a menu: new file, open a file, open a project, edit the config, and your recent
+files. Below the logo it shows the version, build, date and time, and the folder with its git branch.
+Press the key beside a line, click it, or use the arrows and Enter. Shortcuts such as Ctrl-E work too.
+
+Opening a project makes Nordo work in that folder, so file names and `$` commands start from there. Set
+`dashboard = false` in `options` to start with an empty file instead.
+
 ## Configuration
+
+[`defaults/nordo.cfg.lua`](defaults/nordo.cfg.lua) shows every option, with what it does. "Edit the config"
+on the start screen, or `open_config` in the command bar, creates your own copy at
+`~/.config/nordo/nordo.cfg.lua` if you don't have one, and opens it.
 
 `nordo.cfg.lua` returns one table with five sections:
 
 | Section     | What it holds                                                 |
 | ----------- | ------------------------------------------------------------- |
-| `options`   | Settings such as tab size, theme and line numbers.            |
+| `options`   | Settings such as tab size, theme and auto-indent.             |
 | `keys`      | Key bindings. Each runs a command, a macro or a Lua function. |
 | `functions` | Hooks that run after you save, change text or quit.           |
 | `macros`    | Aliases that run a chain of steps under one name.             |
@@ -95,6 +110,44 @@ return {
 If the file is missing, Nordo uses its defaults. If it has a mistake, Nordo shows the error and still
 opens with the defaults.
 
+### Colours
+
+`theme` picks `"dark"` or `"light"`. To change some of its colours, list them in `colors`:
+
+```lua
+options = {
+  theme = "dark",
+  colors = { background = "#101014", strings = "#a5d680" },
+},
+```
+
+The names are `background`, `text`, `current_line`, `selection`, `match`, `line_numbers`, `status_bar` and
+`accent`, plus the kinds of code from Syntax Highlighting above.
+
+### Recovery and Your Place
+
+Nordo backs up unsaved changes a couple of seconds after you type. If it crashes, or the terminal closes, it
+offers them the next time you open that file. It also opens each file where you left the cursor.
+
+Both are kept in `~/.local/state/nordo/`, where only you can read the backups. Saving, or quitting without
+saving, deletes the backup. Turn them off with `recovery = false` and `remember_place = false` in `options`.
+
+### Project Configs
+
+A project can have its own `nordo.cfg.lua`, which wins over your global one. Turn this on in the global
+config:
+
+```lua
+options = { project_config = true },
+```
+
+Nordo then uses the nearest `nordo.cfg.lua` in the open file's folder or any folder above it. Whatever the
+project doesn't set comes from your global config.
+
+A project's config might come from someone else, so it can only hold `options`, and `keys` for Nordo's own
+commands. Lua functions, macros, plugins, `log_keep`, `recovery`, `remember_place` and `project_config` only work in
+the global config. If the project's config has a mistake, Nordo says so and ignores it.
+
 ### Macros
 
 Type a macro's name in the command bar (Ctrl-E), or bind it to a key. In the example above, `clean-up`
@@ -107,6 +160,24 @@ saves the file, then runs two shell commands.
 - Logs are kept for one day. Set `log_keep` in `options` to a duration such as `"7d"`, or to `"forever"`.
 - Macros only come from your own config file, so a project you open can't run commands through them.
 
+### Syntax Highlighting
+
+Highlighting is off until you turn it on for a language:
+
+```lua
+options = {
+  highlight = {
+    go = true,                          -- colour everything
+    python = { "comments", "strings" }, -- or only these
+  },
+},
+```
+
+- The languages Nordo is built around are `go`, `lua`, `python`, `bash`, `zig` and `c`. The others that
+  MyGo knows, such as `rust` and `json`, work too. `bash` covers every kind of shell script.
+- You can list `keywords`, `types`, `functions`, `constants`, `numbers`, `strings` and `comments`.
+- Nordo tells the language from the file's name, or from its first line if that starts with `#!`.
+
 ## Default Keys
 
 | Key                      | Action             | Key    | Action           |
@@ -116,9 +187,41 @@ saves the file, then runs two shell commands.
 | Ctrl-O                   | Open a file        | Ctrl-A | Select All       |
 | Ctrl-Z / Ctrl-Y          | Undo / redo        | Ctrl-D | Duplicate Line   |
 | Ctrl-C / Ctrl-X / Ctrl-V | Copy / cut / paste | Ctrl-K | Cut Line         |
-|                          |                    | Ctrl-E | Open Command Bar |
+| Ctrl-Space               | Show all keys      | Ctrl-E | Open Command Bar |
+| Tab / Shift-Tab          | Indent / unindent  | Ctrl-L | Go to Line       |
+| Alt-Left / Alt-Right     | Move by word       | Ctrl-W | Delete Word      |
+| Ctrl-/ or Alt-/          | Toggle comment     | Ctrl-R | Replace          |
 
-These follow micro's defaults, and you can change any of them in `keys`.
+These follow micro's defaults, and you can change any of them in `keys`. To see every key and command while
+you edit, press Ctrl-Space: a box opens at the bottom right. The up and down arrows or the mouse wheel
+scroll it, and any other key closes it.
+
+To run a shell command, press Ctrl-E and type `$` before it, such as `$ python3 hello.py`. What it prints
+shows above the status bar, and you can keep typing meanwhile. PageUp and PageDown scroll it, and Esc
+closes it, or stops a command that is still running. `$` by itself runs the last command again. Commands
+run in the folder you started Nordo from and use the saved file, so save first. They can't ask for input.
+
+Alt-Z wraps long lines to fit the screen, or stops. Set `softwrap = true` in `options` to start that way.
+Wrapping never changes the file.
+
+When the cursor is at a bracket, Nordo marks it and its partner. `goto_bracket` in the command bar jumps
+between them, and you can bind it to a key.
+
+Find marks every match until you press Esc, and ignores case. Replace asks about each match in turn: `y`
+replaces it, `n` skips it and `a` replaces all the rest. It only matches text with the same case.
+
+Copy, cut and paste use your computer's clipboard, so they work with other apps. With nothing selected,
+Ctrl-C and Ctrl-X take the whole line. On Linux this needs `wl-clipboard`, `xclip` or `xsel`.
+
+Ctrl-Backspace deletes a word too. Some terminals send the same signal for it as for Backspace, so use
+Ctrl-W there.
+
+Ctrl and Alt shortcuts also show at the top right for a moment as you press them, with what they do. Set
+`key_viewer = false` in `options` to turn that off.
+
+Tab follows the file you're in: spaces if it's already indented with spaces, tabs if it uses tabs. For
+files with no indent yet, set `tabstospaces = true` in `options` to get spaces. New lines keep the indent
+of the line above unless you set `autoindent = false`.
 
 ## Built With
 
@@ -127,7 +230,7 @@ These follow micro's defaults, and you can change any of them in `keys`.
 | [Go](https://go.dev/)                            | 1.27           | The whole editor, with no C code (cgo). |
 | [gopher-lua](https://github.com/yuin/gopher-lua) | v1.1.2         | Running the Lua config and plugins.     |
 | [tcell](https://github.com/gdamore/tcell)        | v3.6.0         | The terminal editor.                    |
-| [MyGo](https://github.com/egoist/mygo)           | v1.0.0-beta.19 | The GUI editor.                         |
+| [MyGo](https://github.com/egoist/mygo)           | v1.0.0-beta.19 | Syntax highlighting, and the GUI editor. |
 
 MyGo is still in beta, so the GUI will follow its changes until it is stable.
 
@@ -151,10 +254,14 @@ internal/
   buffer/           The text itself, with undo and redo.
   editor/           Cursor, selection, commands, keys, search and macros.
   config/           Finds, loads and checks nordo.cfg.lua.
+  syntax/           Finds the parts of code to colour.
+  state/            Backups and cursor places, kept between runs.
+  cli/              Reads the command line.
   luaapi/           The nordo.* functions available in Lua.
   tui/              The terminal editor.
   gui/              The GUI editor.
 defaults/           The default nordo.cfg.lua.
+tests/              The tests, in a folder for each package. Run them with `go test ./...`.
 .agents/            The design doc and the implementation plan.
 ```
 

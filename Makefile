@@ -1,111 +1,115 @@
-# FIXME: Edit the Makefile to make it align with nordo scripts/commands.
-
 # README
 # *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
-# This Makefile is the global Makefile for Melon NN.
-# It chains the scripts in 'scripts/*.sh' and uv into
-# common commands. The scripts run with bash on Linux,
-# macOS and Windows (Git Bash).
+# This Makefile is the global Makefile for Nordo. It
+# chains scripts in 'scripts/*.sh' and gop into common
+# commands that we run such as building Nordo into
+# different ports (MacOS, Linux, Windows) or cleaning
+# artifacts from the entire codebase and its dirs, subdirs.
 #
+# Compat: Linux             AND
+#         macOS (Bash 3.2+) AND
+#         Windows WSL       AND
+#         Git Bash (Windows)
 # Current File: Makefile
 # Commands: run "make help"
 # *=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*
 
 # NOTE
-# For Windows, this would need to use Git Bash's bash.exe first on PATH (we
-# can't use WSL's bash profiles). To make these scripts work for Windows,
-# either use Git Bash or create ps1/cmd files for Windows users.
+# For Windows, this would need to use Git Bash's bash.exe
+# first on PATH (we can't use WSL's bash profiles). To make
+# these scripts work for Windows, either use Git Bash or
+# create ps1/cmd files for Windows users.
 SCRIPT = bash scripts/$(1).sh
 
 CLEAN := $(call SCRIPT,clean)
 BUILD := $(call SCRIPT,build)
-RUN := $(call SCRIPT,run)
+TEST := $(call SCRIPT,test)
 ENABLE := $(call SCRIPT,enable)
 
-# NOTE
-# Overrides for common script commands, e.g. make clean DIRS="src tests".
-DIRS ?=
 ARGS ?=
-
-# NOTE
-# The dataset folder that DVC tracks and stores in R2.
-DATA := src/datasets/melons
 
 .DEFAULT_GOAL := help
 
 define HELP_TEXT
-Usage: make <command> [DIRS="src tests"] [ARGS="--dry-run"]
+Usage: make <command> [ARGS="--dry-run"]
 
 Project:
-  setup            Unblock scripts and install dependencies (dev included).
-  dev              Clean, format, test, build, then run Melon.
-  run              Run Melon from src/melon/cli.py (accepts ARGS).
-  build            Clean, format, test, then build into dist/.
-  clean            Remove build and cache artifacts, after a prompt
-  				   (accepts DIRS and ARGS, ARGS=--yes skips the prompt).
-  install          Install dependencies (dev included).
-  upgrade          Upgrade dependencies and the lockfile.
+	setup            Unblock scripts and download dependencies.
+	dev              Test, build, then run Nordo (ARGS is the file to open).
+	run              Run Nordo from source (ARGS="README.md" opens a file).
+	build            Build into dist/ for this system (ARGS="--port linux,windows,darwin" picks others).
+
+	clean            Remove generated files, after a prompt (ARGS=--yes skips the prompt).
+
+	install          Install nordo into your Go bin folder.
+	uninstall        Remove nordo from your Go bin folder.
+	upgrade          Upgrade dependencies (changes go.mod and go.sum).
 
 Quality:
-  test             Run tests with melon.cfg.
-  lint             Lint with ruff.
-  format           Format with ruff (writes changes).
-  check            Lint and check formatting without writing (for CI).
-
-Data:
-  dvc-run          Record dataset changes with DVC, then push them to R2.
-  dvc-push         Push the recorded dataset to R2 (doesn't record changes).
+	test             Run all checks: format, vet, tests and race detector (ARGS="--run TestName" runs one test).
+	check            Check formatting and run go vet, without the tests.
+	format           Format with gofmt (writes changes).
 
 Other:
-  help             Show this message.
+	help             Show this message.
+
+Use ARGS=--help with build, clean or test to see all their options.
 endef
 
-.PHONY: help setup dev run build clean install upgrade test lint format check dvc-run dvc-push
+.PHONY: help setup dev run build clean
+.PHONY: install upgrade test format check uninstall
 
+# make help
 help:
 	$(info $(HELP_TEXT))
 	@exit 0
 
+# make setup
 setup:
 	$(ENABLE)
-	uv sync --extra dev
+	go mod download
+	go mode verify
 
+# make dev
 dev:
+	$(TEST)
 	$(BUILD)
-	$(RUN) $(ARGS)
+	go run ./cmd/nordo $(ARGS)
 
+# make run
 run:
-	$(RUN) $(ARGS)
+	go run ./cmd/nordo $(ARGS)
 
+# make ARGS="--[port {linux,windows,darwin,all}, parallel, sequential, no-cache, dry-run]"
 build:
-	$(BUILD)
+	$(BUILD) $(ARGS)
 
+# make clean ARGS="--[dry-run, yes]"
 clean:
-	$(CLEAN) $(DIRS) $(ARGS)
+	$(CLEAN) $(ARGS)
 
+# make install
 install:
-	uv sync --extra dev
+	go install ./cmd/nordo
 
+# make upgrade
 upgrade:
-	uv lock --upgrade
-	uv sync --extra dev
+	go get -u ./...
+	go mod tidy
 
-test:
-	uv run --extra dev pytest -c melon.cfg
-
-lint:
-	uv run --extra dev ruff check
-
+# make format
 format:
-	uv run --extra dev ruff format
+	gofmt -w cmd internal defaults tests
 
+# make test ARGS="--[format-only, vet-only, test-only, race-only, cover-only]"
+# make test ARGS="--run <name>"
+test:
+	$(TEST) $(ARGS)
+
+# make check
 check:
-	uv run --extra dev ruff check
-	uv run --extra dev ruff format --check
+	$(TEST) --format-only --vet-only
 
-dvc-run:
-	uv run dvc add $(DATA)
-	$(MAKE) dvc-push
-
-dvc-push:
-	uv run dvc push
+# make uninstall
+uninstall:
+	rm -f "$$(go list -f '{{.Target}}' ./cmd/nordo)"

@@ -35,8 +35,13 @@ itself. Provided below is the proposed folder structure for nordo.
 		editor/
 		config/
 		luaapi/
+		cli/
+		state/
+		syntax/
 		tui/
 		gui/
+	tests/ (one folder for each package in internal/)
+		**/*_test.go
 	defaults/
 		nordo.cfg.lua
 	tmp/ (gitignored)
