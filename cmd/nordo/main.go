@@ -4,6 +4,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime/debug"
 	"time"
 
 	"github.com/Hi-kue/nordo/internal/buffer"
@@ -23,11 +24,26 @@ func main() {
 	case "help":
 		fmt.Print(cli.Usage)
 		return
-	case "gui":
-		fmt.Fprintln(os.Stderr, "GUI mode is not built yet (phase 2)")
-		os.Exit(2)
+	// TODO(gui): bring this back once the GUI editor is built.
+	// case "gui":
+	// 	fmt.Fprintln(os.Stderr, "GUI mode is not built yet (phase 2)")
+	// 	os.Exit(2)
+	case "version":
+		build, _ := debug.ReadBuildInfo()
+		version, commit := tui.BuildLabel(build)
+		fmt.Printf("Nordo %s, build %s\n", version, commit)
+		return
+	case "config":
+		file = config.DefaultPath()
+		err = config.Create(file)
+	case "themes":
+		file = config.ThemesDir()
+		err = os.MkdirAll(file, 0o755)
 	}
-	if err := edit(file); err != nil {
+	if err == nil {
+		err = edit(file)
+	}
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "nordo: %v\n", err)
 		os.Exit(1)
 	}

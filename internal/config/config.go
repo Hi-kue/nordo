@@ -34,6 +34,11 @@ func DefaultPath() string {
 	return filepath.Join(home, ".config", "nordo", FileName)
 }
 
+// ThemesDir is ~/.config/nordo/themes.
+func ThemesDir() string {
+	return filepath.Join(filepath.Dir(DefaultPath()), "themes")
+}
+
 // Create writes the default config to path, unless there is a file already.
 func Create(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

@@ -8,17 +8,23 @@ import (
 )
 
 // Usage is what --help prints.
-const Usage = `Nordo, a text editor for the terminal.
+const Usage = `Nordo, a minimalist text editor with the spirit of Micro.
 
-Usage: nordo [--as-tedit | --as-gui] [file]
+Usage: nordo [--as-tedit] [file]
 
-  --as-tedit   open the terminal editor (the default)
-  --as-gui     open the GUI editor (not built yet)
-  --help       show this message
+  --as-tedit   Open the terminal editor (the default).
+  --help       Show this help message to Nordo users.
+  --version    Show the current version of this Nordo installation.
+  --config     Open the config file for Nordo '~/.config/nordo/nordo.cfg.lua'
+  --themes     Open the theme folder for Nordo '~/.config/nordo/themes'
 `
 
-// ParseArgs reads the command line. The flag package would stop at the file
-// name and miss a flag after it.
+// TODO(gui): add this line to Usage once the GUI editor is built.
+//   --as-gui     Open the GUI editor.
+
+// ParseArgs reads the command line. The mode is "tedit", "config", "themes",
+// "version" or "help"; only "tedit" comes with a file. The flag package would
+// stop at the file name and miss a flag after it.
 func ParseArgs(args []string) (mode, file string, err error) {
 	var files []string
 	for i, arg := range args {
@@ -34,17 +40,27 @@ func ParseArgs(args []string) (mode, file string, err error) {
 		switch strings.TrimLeft(arg, "-") {
 		case "as-tedit":
 			want = "tedit"
-		case "as-gui":
-			want = "gui"
+		// TODO(gui): bring this back once the GUI editor is built.
+		// case "as-gui":
+		// 	want = "gui"
+		case "config":
+			want = "config"
+		case "themes":
+			want = "themes"
+		case "version":
+			return "version", "", nil
 		case "help", "h":
 			return "help", "", nil
 		default:
 			return "", "", fmt.Errorf("unknown flag %s", arg)
 		}
 		if mode != "" && mode != want {
-			return "", "", errors.New("use only one of --as-tedit and --as-gui")
+			return "", "", errors.New("use only one of --as-tedit, --config and --themes")
 		}
 		mode = want
+	}
+	if len(files) > 0 && (mode == "config" || mode == "themes") {
+		return "", "", fmt.Errorf("--%s doesn't take a file", mode)
 	}
 	if len(files) > 1 {
 		return "", "", errors.New("Nordo edits one file at a time")
