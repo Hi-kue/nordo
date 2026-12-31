@@ -3,6 +3,9 @@
 [![tcell](https://img.shields.io/badge/-tcell-black?style=flat)](https://github.com/gdamore/tcell)
 [![MyGo](https://img.shields.io/badge/-MyGo-black?style=flat)](https://github.com/egoist/mygo)
 
+<!--Nordo Logo-->
+<img src=".github/assets/nordo-logo-ascii.svg" alt="Nordo Logo" width="180">
+
 # Nordo
 
 > The minimal, configure-once, hybrid text editor.
@@ -66,7 +69,8 @@ Opening a project makes Nordo work in that folder, so file names and `$` command
 
 [`defaults/nordo.cfg.lua`](defaults/nordo.cfg.lua) shows every option, with what it does. "Edit the config"
 on the start screen, or `open_config` in the command bar, creates your own copy at
-`~/.config/nordo/nordo.cfg.lua` if you don't have one, and opens it.
+`~/.config/nordo/nordo.cfg.lua` if you don't have one, and opens it. Changes apply
+as soon as you save it in Nordo. If the config has a mistake, Nordo says so and keeps the settings it had.
 
 `nordo.cfg.lua` returns one table with five sections:
 
@@ -112,7 +116,7 @@ opens with the defaults.
 
 ### Colours
 
-`theme` picks `"dark"` or `"light"`. To change some of its colours, list them in `colors`:
+`theme` picks `"dark"`, `"light"` or a theme of your own. To change some of its colours, list them in `colors`:
 
 ```lua
 options = {
@@ -123,6 +127,54 @@ options = {
 
 The names are `background`, `text`, `current_line`, `selection`, `match`, `line_numbers`, `status_bar` and
 `accent`, plus the kinds of code from Syntax Highlighting above.
+
+Press Ctrl-T, or run `pick_theme`, to pick a theme from a list. The arrows show each one as you go, Enter
+keeps it and writes it to your global config, and Escape goes back.
+
+Your own themes go in `~/.config/nordo/themes/`, in Lua or JSON. This is `ember.lua`:
+
+```lua
+return {
+  name = "Ember",      -- without one, the theme is called after its file
+  appearance = "dark", -- or "light"; fills in any colour left out
+  colors = { background = "#14100f", text = "#e6cc98", keywords = "#da7638" },
+}
+```
+
+And the same as `ember.json`:
+
+```json
+{
+	"name": "Ember",
+	"appearance": "dark",
+	"colors": {
+		"background": "#14100f",
+		"text": "#e6cc98",
+		"keywords": "#da7638"
+	}
+}
+```
+
+Use it with `theme = "Ember"`. A theme with several versions can keep them in one Lua file, which returns a
+list. Each needs its own name:
+
+```lua
+local ember_dark = {
+  name = "Ember Dark",
+  appearance = "dark",
+  colors = { background = "#14100f", text = "#e6cc98" },
+}
+
+local ember_light = {
+  name = "Ember Light",
+  appearance = "light",
+  colors = { background = "#f4ecdf", text = "#54433a" },
+}
+
+return { ember_dark, ember_light }
+```
+
+Saving a theme in Nordo applies it at once.
 
 ### Recovery and Your Place
 
@@ -191,6 +243,7 @@ options = {
 | Tab / Shift-Tab          | Indent / unindent  | Ctrl-L | Go to Line       |
 | Alt-Left / Alt-Right     | Move by word       | Ctrl-W | Delete Word      |
 | Ctrl-/ or Alt-/          | Toggle comment     | Ctrl-R | Replace          |
+| Ctrl-T                   | Pick a theme       |        |                  |
 
 These follow micro's defaults, and you can change any of them in `keys`. To see every key and command while
 you edit, press Ctrl-Space: a box opens at the bottom right. The up and down arrows or the mouse wheel
@@ -225,11 +278,11 @@ of the line above unless you set `autoindent = false`.
 
 ## Built With
 
-| Package                                          | Version        | Used for                                |
-| ------------------------------------------------ | -------------- | --------------------------------------- |
-| [Go](https://go.dev/)                            | 1.27           | The whole editor, with no C code (cgo). |
-| [gopher-lua](https://github.com/yuin/gopher-lua) | v1.1.2         | Running the Lua config and plugins.     |
-| [tcell](https://github.com/gdamore/tcell)        | v3.6.0         | The terminal editor.                    |
+| Package                                          | Version        | Used for                                 |
+| ------------------------------------------------ | -------------- | ---------------------------------------- |
+| [Go](https://go.dev/)                            | 1.27           | The whole editor, with no C code (cgo).  |
+| [gopher-lua](https://github.com/yuin/gopher-lua) | v1.1.2         | Running the Lua config and plugins.      |
+| [tcell](https://github.com/gdamore/tcell)        | v3.6.0         | The terminal editor.                     |
 | [MyGo](https://github.com/egoist/mygo)           | v1.0.0-beta.19 | Syntax highlighting, and the GUI editor. |
 
 MyGo is still in beta, so the GUI will follow its changes until it is stable.

@@ -203,7 +203,7 @@ func TestHomeEditsTheConfig(t *testing.T) {
 	s := noFile(t)
 	s.keys("c")
 	s.see(0, "-- The default config")
-	s.see(9, "next time")
+	s.see(9, "when you save")
 	s.keys(ctrlQ)
 	s.exits()
 	if _, err := os.Stat(config.DefaultPath()); err != nil {

@@ -23,6 +23,7 @@ var Builtins = map[string]Command{
 	"new_file":     needsFrontend,
 	"open_project": needsFrontend,
 	"open_config":  needsFrontend,
+	"pick_theme":   needsFrontend,
 	"replace":      needsFrontend,
 
 	"toggle_comment":    toggleComment,
@@ -94,6 +95,9 @@ func (e *Editor) SaveAs(path string, force bool) error {
 func (e *Editor) saved() {
 	e.Message = "saved " + e.Buf.Path()
 	e.emit("save")
+	if e.OnSave != nil {
+		e.OnSave()
+	}
 }
 
 func quit(e *Editor) error {

@@ -58,12 +58,14 @@ var Palettes = map[string]map[string]int32{
 
 var Themes = map[string]Theme{"dark": newTheme(Palettes["dark"]), "light": newTheme(Palettes["light"])}
 
-// ThemeFor is the theme with the config's own colours in it.
+// ThemeFor is the theme with a custom theme's colours in it, and then the
+// config's own.
 func ThemeFor(o editor.Options) Theme {
-	if len(o.Colors) == 0 {
+	if len(o.Colors)+len(o.ThemeColors) == 0 {
 		return Themes[o.Theme]
 	}
 	p := maps.Clone(Palettes[o.Theme])
+	maps.Copy(p, o.ThemeColors)
 	maps.Copy(p, o.Colors)
 	return newTheme(p)
 }
@@ -188,7 +190,7 @@ func (v *View) PosAt(ed *editor.Editor, x, y int) buffer.Pos {
 func (a *app) draw() {
 	th := ThemeFor(a.ed.Options)
 	a.scr.SetStyle(th.Text)
-	a.scr.Clear()
+	a.scr.Fill(' ', th.Text) // Clear would leave empty cells in the last theme
 	a.scr.HideCursor()
 	x, y := -1, -1
 	if a.atHome() {
@@ -201,6 +203,7 @@ func (a *app) draw() {
 	if a.showKeys {
 		a.drawKeys(th)
 	}
+	a.drawChoices(th)
 	a.drawStatus(th)
 	a.scr.Show()
 }

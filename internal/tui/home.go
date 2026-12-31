@@ -367,5 +367,5 @@ func (a *app) openConfig() {
 		a.report(err)
 		return
 	}
-	a.switchTo(path, func() { a.ed.Message = "changes apply the next time Nordo starts" })
+	a.switchTo(path, func() { a.ed.Message = "changes apply when you save" })
 }

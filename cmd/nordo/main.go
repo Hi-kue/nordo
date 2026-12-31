@@ -53,6 +53,7 @@ func edit(file string) error {
 	cfg, warn := config.LoadOrDefault(config.DefaultPath())
 	attach := cfg.Attach(ed)
 	project := config.FollowProjects(ed, config.DefaultPath())
+	config.ReloadOnSave(ed, config.DefaultPath())
 	clean := editor.CleanLogsIfDue(ed.LogDir, ed.Options.LogKeep, time.Now())
 	for _, err := range []error{clean, project, attach, warn} {
 		if err != nil {

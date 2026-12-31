@@ -93,6 +93,7 @@ func DefaultKeymap() *Keymap {
 		"ctrl-r": "replace",
 
 		"ctrl-l": "goto_line",
+		"ctrl-t": "pick_theme",
 
 		"ctrl-/": "toggle_comment",
 		"alt-/":  "toggle_comment",

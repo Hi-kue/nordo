@@ -139,6 +139,13 @@ func contrast(a, b tcell.Color) float64 {
 	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 }
 
+func TestCustomTheme(t *testing.T) {
+	th := ThemeFor(editor.Options{Theme: "light", ThemeColors: map[string]int32{"background": 0x010203, "strings": 0x040506}, Colors: map[string]int32{"strings": 0x070809}})
+	eq(t, th.Text.GetBackground().Hex(), 0x010203)
+	eq(t, th.Code["strings"].Hex(), 0x070809) // the config's own colours win
+	eq(t, th.Code["types"], Themes["light"].Code["types"])
+}
+
 func TestCustomColours(t *testing.T) {
 	th := ThemeFor(editor.Options{Theme: "light", Colors: map[string]int32{"background": 0x010203, "strings": 0x040506}})
 	eq(t, th.Text.GetBackground().Hex(), 0x010203)

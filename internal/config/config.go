@@ -186,6 +186,48 @@ func (cfg *Config) Attach(ed *editor.Editor) error {
 	return oneLine(errs)
 }
 
+// ReloadOnSave applies the global config again whenever it is saved in ed, or a
+// theme is, and a project's config too if those are on. A config with a mistake changes
+// nothing.
+func ReloadOnSave(ed *editor.Editor, global string) {
+	ed.OnSave = func() {
+		same := func(a, b string) bool {
+			x, errX := os.Stat(a)
+			y, errY := os.Stat(b)
+			return errX == nil && errY == nil && os.SameFile(x, y)
+		}
+		if _, err := os.Stat(global); err != nil {
+			return
+		}
+		if !same(ed.Buf.Path(), global) && !same(filepath.Dir(ed.Buf.Path()), ThemesDir()) {
+			if filepath.Base(ed.Buf.Path()) == FileName && ed.OnOpen != nil {
+				ed.OnOpen()
+			}
+			return
+		}
+		Reload(ed, global, "saved and applied "+ed.Buf.Path())
+	}
+}
+
+// Reload applies the global config again. done is the message if all is well.
+func Reload(ed *editor.Editor, global, done string) {
+	cfg, err := Load(global)
+	if err != nil {
+		ed.Message = fmt.Sprintf("saved, but not applied: %v", err)
+		return
+	}
+	// The old Lua state stays open, as a running macro may still need it.
+	ed.ResetConfig()
+	attach := cfg.Attach(ed)
+	project := FollowProjects(ed, global)
+	ed.Message = done
+	for _, err := range []error{project, attach, oneLine(cfg.warnings)} {
+		if err != nil {
+			ed.Message = err.Error()
+		}
+	}
+}
+
 // oneLine joins errors so that they fit in the status bar.
 func oneLine(errs []error) error {
 	if len(errs) == 0 {

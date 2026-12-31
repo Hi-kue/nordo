@@ -258,8 +258,8 @@ func TestBadPluginIsAWarningNotFatal(t *testing.T) {
 		ed := editor.New(buffer.New(""))
 		cfg.Attach(ed)
 		eq(t, ed.Options.TabSize, 3)
-		_, bound := ed.Keys.Lookup("ctrl-t") // nothing from a broken plugin is used
-		eq(t, bound, false)
+		b, _ := ed.Keys.Lookup("ctrl-t") // nothing from a broken plugin is used
+		eq(t, b.Command, "pick_theme")
 	}
 	_, warn := LoadOrDefault(files(t, `return { plugins = { { dir = "gone" } } }`))
 	contains(t, warn, "gone")
