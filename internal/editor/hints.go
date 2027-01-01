@@ -21,6 +21,7 @@ var Descriptions = map[string]string{
 	"new_file":          "Starts a new file.",
 	"open_project":      "Works in another folder.",
 	"open_config":       "Opens your config.",
+	"pick_theme":        "Changes the theme.",
 	"command_bar":       "Opens the command bar.",
 	"show_keys":         "Shows or hides this list.",
 	"undo":              "Undoes the last change.",

@@ -82,6 +82,7 @@ func RunOn(scr tcell.Screen, ed *editor.Editor, clip Clipboard) error {
 	ed.Register("new_file", func(*editor.Editor) error { a.newFile(); return nil })
 	ed.Register("open_project", func(*editor.Editor) error { a.askProject(); return nil })
 	ed.Register("open_config", func(*editor.Editor) error { a.openConfig(); return nil })
+	ed.Register("pick_theme", func(*editor.Editor) error { a.pickTheme(); return nil })
 	ed.Register("goto_line", func(*editor.Editor) error { a.askGoTo(); return nil })
 	ed.Register("show_keys", func(*editor.Editor) error { a.showKeys = true; return nil })
 	// The system sends these when the terminal closes or the computer shuts

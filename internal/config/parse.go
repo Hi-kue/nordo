@@ -82,10 +82,11 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 			}
 			return set(func(o *editor.Options) { o.TabSize = int(n) })
 		case "theme":
-			if v != lua.LString("dark") && v != lua.LString("light") {
-				return fmt.Errorf(`options.theme must be "dark" or "light"`)
+			th, err := findTheme(v.String())
+			if err != nil {
+				return err
 			}
-			return set(func(o *editor.Options) { o.Theme = v.String() })
+			return set(th.Apply)
 		case "line_numbers", "autoindent", "tabstospaces", "key_viewer", "project_config", "softwrap", "recovery", "remember_place", "dashboard":
 			on, ok := v.(lua.LBool)
 			if !ok {
@@ -102,7 +103,11 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 				*field = bool(on)
 			})
 		case "colors":
-			colors, err := parseColors(v)
+			table, err := colorTable("options.colors", v)
+			if err != nil {
+				return err
+			}
+			colors, err := readColors("options.colors", table)
 			if err != nil {
 				return err
 			}
@@ -135,25 +140,34 @@ func (s *section) parseOptions(_ *lua.LState, t *lua.LTable) error {
 	})
 }
 
-// parseColors reads { background = "#1b1d23", strings = "#a5d680" }.
-func parseColors(v lua.LValue) (map[string]int32, error) {
-	t, err := asTable("options.colors", v)
+// colorTable reads { background = "#1b1d23", strings = "#a5d680" }. where is
+// what errors call the table.
+func colorTable(where string, v lua.LValue) (map[string]string, error) {
+	t, err := asTable(where, v)
 	if err != nil {
 		return nil, err
 	}
-	colors := map[string]int32{}
+	colors := map[string]string{}
 	return colors, each(t, func(name string, v lua.LValue) error {
-		if !slices.Contains(editor.ColorNames, name) {
-			return fmt.Errorf("%q is not a colour in options.colors; use %s", name, strings.Join(editor.ColorNames, ", "))
-		}
-		hex, ok := strings.CutPrefix(v.String(), "#")
-		rgb, err := strconv.ParseUint(hex, 16, 24)
-		if !ok || err != nil || len(hex) != 6 {
-			return fmt.Errorf(`options.colors.%s is %q; write it like "#a5d680"`, name, v)
-		}
-		colors[name] = int32(rgb)
+		colors[name] = v.String()
 		return nil
 	})
+}
+
+func readColors(where string, table map[string]string) (map[string]int32, error) {
+	colors := map[string]int32{}
+	for name, value := range table {
+		if !slices.Contains(editor.ColorNames, name) {
+			return nil, fmt.Errorf("%q is not a colour in %s; use %s", name, where, strings.Join(editor.ColorNames, ", "))
+		}
+		hex, ok := strings.CutPrefix(value, "#")
+		rgb, err := strconv.ParseUint(hex, 16, 24)
+		if !ok || err != nil || len(hex) != 6 {
+			return nil, fmt.Errorf(`%s.%s is %q; write it like "#a5d680"`, where, name, value)
+		}
+		colors[name] = int32(rgb)
+	}
+	return colors, nil
 }
 
 // parseHighlight reads { go = true, lua = { "comments", "strings" } }.

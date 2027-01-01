@@ -2,7 +2,7 @@
 --
 -- To change something, edit ~/.config/nordo/nordo.cfg.lua. "Edit the config"
 -- on Nordo's start screen creates it as a copy of this file. Changes apply
--- the next time Nordo starts, and anything you leave out keeps its default.
+-- when you save it in Nordo, and anything you leave out keeps its default.
 
 return {
 	options = {
@@ -43,7 +43,8 @@ return {
 		-- How long to keep the logs of macros: "12h", "7d" or "forever".
 		log_keep = "1d",
 
-		-- The colours to start from: "dark" or "light".
+		-- The colours to start from: "dark", "light", or the name of a theme in
+		-- ~/.config/nordo/themes. Ctrl-T picks one from a list.
 		theme = "dark",
 
 		-- Colours to use instead of the theme's, written as "#rrggbb".

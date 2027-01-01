@@ -30,8 +30,9 @@ type Options struct {
 	TabsToSpaces bool // for files with no indent of their own yet
 	AutoIndent   bool
 	LineNumbers  bool
-	KeyViewer    bool // show Ctrl and Alt shortcuts as they are pressed
-	Theme        string
+	KeyViewer    bool                // show Ctrl and Alt shortcuts as they are pressed
+	Theme        string              // "dark" or "light"
+	ThemeColors  map[string]int32    // a custom theme's, over those of Theme
 	Highlight    map[string][]string // groups to colour for each language, both named as in package syntax
 	LogKeep      string
 	Dashboard    bool             // show the start screen when there is no file
@@ -79,6 +80,8 @@ type Editor struct {
 	MoveRows func(p buffer.Pos, goal, rows int) (to buffer.Pos, newGoal int, ok bool)
 	// OnOpen, if set, runs after OpenPath has opened a file.
 	OnOpen func()
+	// OnSave, if set, runs after the file is saved and the save hooks have run.
+	OnSave func()
 
 	anchor   buffer.Pos
 	selected bool
@@ -97,21 +100,26 @@ type Editor struct {
 // New returns an editor for buf with the default keys and options.
 func New(buf *buffer.Buffer) *Editor {
 	e := &Editor{
-		Options:  Options{TabSize: 4, AutoIndent: true, LineNumbers: true, KeyViewer: true, Dashboard: true, Recovery: true, RememberPlace: true, Theme: "dark", LogKeep: "1d"},
-		Keys:     DefaultKeymap(),
 		PageSize: 20,
 		StateDir: DefaultStateDir(),
 		LogDir:   filepath.Join(DefaultStateDir(), "logs"),
 		Do:       func(fn func() error) error { return fn() },
 		commands: map[string]Command{},
-		macros:   map[string]Macro{},
-		hooks:    map[string][]func(){},
 	}
+	e.ResetConfig()
 	for name, c := range Builtins {
 		e.commands[name] = c
 	}
 	e.setBuffer(buf)
 	return e
+}
+
+// ResetConfig undoes all that a config has set, so that another can be applied.
+func (e *Editor) ResetConfig() {
+	e.Options = Options{TabSize: 4, AutoIndent: true, LineNumbers: true, KeyViewer: true, Dashboard: true, Recovery: true, RememberPlace: true, Theme: "dark", LogKeep: "1d"}
+	e.Keys = DefaultKeymap()
+	e.macros, e.hooks = map[string]Macro{}, map[string][]func(){}
+	e.OnOpen = nil
 }
 
 func (e *Editor) setBuffer(buf *buffer.Buffer) {

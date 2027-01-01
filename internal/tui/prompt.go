@@ -21,6 +21,10 @@ type prompt struct {
 	answers string // if set, the keys that answer it, rather than text
 	done    func(answer string)
 	cancel  func() // if set, runs on Escape
+
+	choices []string // if set, a list to pick from, rather than text
+	picked  int
+	moved   func() // runs when another choice is picked
 }
 
 func (a *app) ask(label, text string, done func(string)) {
@@ -43,6 +47,8 @@ func (a *app) promptKey(key, text string) {
 		if p.cancel != nil {
 			p.cancel()
 		}
+	case p.choices != nil:
+		p.choose(key, answer)
 	case p.answers != "":
 		if key = strings.ToLower(key); len(key) == 1 && strings.Contains(p.answers, key) {
 			answer(key)
@@ -66,7 +72,7 @@ func (a *app) promptKey(key, text string) {
 
 // promptText types into the prompt, which holds a single line.
 func (a *app) promptText(text string) {
-	if line, _, _ := strings.Cut(text, "\n"); a.prompt.answers == "" && utf8.ValidString(line) {
+	if line, _, _ := strings.Cut(text, "\n"); a.prompt.answers == "" && a.prompt.choices == nil && utf8.ValidString(line) {
 		a.prompt.text += line
 	}
 }
