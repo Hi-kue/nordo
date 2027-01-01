@@ -35,9 +35,6 @@ type themeFile struct {
 	Colors     map[string]string `json:"colors"`
 }
 
-// ThemesDir is ~/.config/nordo/themes.
-func ThemesDir() string { return filepath.Join(filepath.Dir(DefaultPath()), "themes") }
-
 // Apply makes an editor use the theme.
 func (th Theme) Apply(o *editor.Options) { o.Theme, o.ThemeColors = th.base, th.colors }
 

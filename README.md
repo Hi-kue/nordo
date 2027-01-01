@@ -40,8 +40,8 @@ You shape all of it from one Lua file, `~/.config/nordo/nordo.cfg.lua`.
   first. It contains defaults that are found to be the most productive for users, and allows users to
   build ontop of them with minimal overhead.
 - **Stylish:** as approachable as micro in the terminal.
-  <!--TODO(gui): Stylish in both forms: with a good-looking window when you want one, or when you want
-                  to try something new.-->
+    <!--TODO(gui): Stylish in both forms: with a good-looking window when you want one, or when you want
+                                to try something new.-->
 - **Yours to extend:** options, keys, hooks, macros and plugins all start from one config file.
 - **Easy to read:** the code stays simple, because Nordo is also a way to learn how text editors work.
 
@@ -333,11 +333,9 @@ tests/              The tests, in a folder for each package. Run them with `go t
 
 ## Roadmap
 
-- [x] Build the editing core: text, undo and redo, selection and search.
-- [x] Add the Lua config, hooks, macros and plugins.
-- [x] Build the terminal editor.
-- [x] Add syntax highlighting.
-- [x] Package Nordo for macOS, Linux and Windows.
+Roadmap has moved from the repository readme file to [ROADMAP.md](ROADMAP.md). Please
+read the official [ROADMAP.md](ROADMAP.md) file for planned releases and their features
+for Nordo.
 
 ## Contributing
 
