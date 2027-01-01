@@ -29,7 +29,7 @@ itself. Provided below is the proposed folder structure for nordo.
 		*.sh
 	cmd/
 		nordo/
-		nordo-gui/
+		# nordo-gui/ (later, with the GUI editor)
 	internal/
 		buffer/
 		editor/
@@ -39,7 +39,7 @@ itself. Provided below is the proposed folder structure for nordo.
 		state/
 		syntax/
 		tui/
-		gui/
+		# gui/ (later, with the GUI editor)
 	tests/ (one folder for each package in internal/)
 		**/*_test.go
 	defaults/

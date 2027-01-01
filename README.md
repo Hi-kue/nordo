@@ -3,23 +3,28 @@
 [![tcell](https://img.shields.io/badge/-tcell-black?style=flat)](https://github.com/gdamore/tcell)
 [![MyGo](https://img.shields.io/badge/-MyGo-black?style=flat)](https://github.com/egoist/mygo)
 
-<!--Nordo Logo-->
+<!--Nordo Logo (Ascii)-->
+
 <img src=".github/assets/nordo-logo-ascii.svg" alt="Nordo Logo" width="180">
 
 # Nordo
 
-> The minimal, configure-once, hybrid text editor.
+> The minimal, configure-once text editor.
+
+<!--TODO(gui): > The minimal, configure-once, hybrid text editor.-->
 
 Nordo is a single-file text editor in the spirit of [micro](https://github.com/micro-editor/micro).
-There are no modes to learn: Ctrl-S saves and Ctrl-Q quits. It is a hybrid, so the same editor can
-run in your terminal or in its own window, whichever you want to use for the day.
+There are no modes to learn: Ctrl-S saves and Ctrl-Q quits. It runs in your terminal.
+
+<!--TODO(gui): It is a hybrid, so the same editor can run in your terminal or in its own window,
+whichever you want to use for the day.-->
 
 You shape all of it from one Lua file, `~/.config/nordo/nordo.cfg.lua`.
 
 ## Table of Contents
 
 - [What Nordo Wants to Be](#what-nordo-wants-to-be)
-- [Two Ways to Run It](#two-ways-to-run-it)
+- [How do I Run Nordo?](#how-do-i-run-nordo)
 - [Configuration](#configuration)
 - [Default Keys](#default-keys)
 - [Built With](#built-with)
@@ -34,8 +39,9 @@ You shape all of it from one Lua file, `~/.config/nordo/nordo.cfg.lua`.
 - **A daily driver:** a sensible editor you can open and use straight away, without setting anything up
   first. It contains defaults that are found to be the most productive for users, and allows users to
   build ontop of them with minimal overhead.
-- **Stylish in both forms:** as approachable as micro in the terminal, with a good-looking window when
-  you want one, or when you want to try something new.
+- **Stylish:** as approachable as micro in the terminal.
+  <!--TODO(gui): Stylish in both forms: with a good-looking window when you want one, or when you want
+                  to try something new.-->
 - **Yours to extend:** options, keys, hooks, macros and plugins all start from one config file.
 - **Easy to read:** the code stays simple, because Nordo is also a way to learn how text editors work.
 
@@ -45,16 +51,23 @@ more changes later down the line.
 
 ## How do I Run Nordo?
 
-| Command                     | What it Opens                      |
-| --------------------------- | ---------------------------------- |
-| `nordo`                     | The start screen.                  |
-| `nordo my-project`          | The start screen, in that folder.  |
-| `nordo file.txt`            | The terminal editor, the default.  |
-| `nordo --as-tedit file.txt` | The terminal editor, by name.      |
+| Command                     | What it Opens                                               |
+| --------------------------- | ----------------------------------------------------------- |
+| `nordo`                     | The start screen.                                           |
+| `nordo my-project`          | The start screen, in that folder.                           |
+| `nordo file.txt`            | The terminal editor, the default.                           |
+| `nordo --as-tedit file.txt` | The terminal editor, by name.                               |
+| `nordo --config`            | Your config file, created if needed.                        |
+| `nordo --themes`            | The start screen, in your themes folder, created if needed. |
+
+`nordo --version` prints the version and build, and `nordo --help` lists the flags.
+
+<!--TODO(gui):
 | `nordo --as-gui file.txt`   | The GUI editor, in its own window. |
 
 Both the GUI and the terminal editor share the same config file, you pick the one you want to start
 with through `--as-tedit` and `--as-gui` flags before passing on the file or `.`.
+-->
 
 ### Start Screen
 
@@ -285,7 +298,8 @@ of the line above unless you set `autoindent = false`.
 | [tcell](https://github.com/gdamore/tcell)        | v3.6.0         | The terminal editor.                     |
 | [MyGo](https://github.com/egoist/mygo)           | v1.0.0-beta.19 | Syntax highlighting, and the GUI editor. |
 
-MyGo is still in beta, so the GUI will follow its changes until it is stable.
+<!--TODO(gui): MyGo is also for the GUI editor. It is still in beta, so the GUI will follow its changes
+until it is stable.-->
 
 ## Platforms
 
@@ -312,7 +326,6 @@ internal/
   cli/              Reads the command line.
   luaapi/           The nordo.* functions available in Lua.
   tui/              The terminal editor.
-  gui/              The GUI editor.
 defaults/           The default nordo.cfg.lua.
 tests/              The tests, in a folder for each package. Run them with `go test ./...`.
 .agents/            The design doc and the implementation plan.
@@ -320,12 +333,11 @@ tests/              The tests, in a folder for each package. Run them with `go t
 
 ## Roadmap
 
-- [ ] Build the editing core: text, undo and redo, selection and search.
-- [ ] Add the Lua config, hooks, macros and plugins.
-- [ ] Build the terminal editor.
-- [ ] Build the GUI editor.
-- [ ] Add syntax highlighting.
-- [ ] Package Nordo for macOS, Linux and Windows.
+- [x] Build the editing core: text, undo and redo, selection and search.
+- [x] Add the Lua config, hooks, macros and plugins.
+- [x] Build the terminal editor.
+- [x] Add syntax highlighting.
+- [x] Package Nordo for macOS, Linux and Windows.
 
 ## Contributing
 
